@@ -49,36 +49,41 @@ class WindowTitleBar extends StatelessWidget {
           const SizedBox(width: 10),
 
           // Indicador honesto de dimensões e atalho para Aparência
-          InkWell(
-            onTap: () => nixState.openProfileOverlay(
-              startInSettings: true,
-              category: SettingsCategory.appearance,
-            ),
-            borderRadius: BorderRadius.circular(4),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    nixState.isWindowMaximized
-                        ? Icons.fullscreen_rounded
-                        : Icons.aspect_ratio_rounded,
-                    size: 12,
-                    color: NixColors.textMuted,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    nixState.isWindowMaximized
-                        ? 'Janela Maximizada · ${size.width.toInt()}×${size.height.toInt()}'
-                        : 'Janela Redimensionável · ${size.width.toInt()}×${size.height.toInt()}',
-                    style: TextStyle(
+          Flexible(
+            child: InkWell(
+              onTap: () => nixState.openProfileOverlay(
+                startInSettings: true,
+                category: SettingsCategory.appearance,
+              ),
+              borderRadius: BorderRadius.circular(4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      nixState.isWindowMaximized
+                          ? Icons.fullscreen_rounded
+                          : Icons.aspect_ratio_rounded,
+                      size: 12,
                       color: NixColors.textMuted,
-                      fontSize: 10,
-                      fontFamily: 'monospace',
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        nixState.isWindowMaximized
+                            ? 'Janela Maximizada · ${size.width.toInt()}×${size.height.toInt()}'
+                            : 'Janela Redimensionável · ${size.width.toInt()}×${size.height.toInt()}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: NixColors.textMuted,
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

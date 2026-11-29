@@ -296,100 +296,104 @@ class MoneroP2pView extends StatelessWidget {
                         ),
                       ),
                     ] else ...[
-                      Row(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: NixColors.surfaceCard,
-                              borderRadius: NixTokens.borderButtonCompact,
-                              border: Border.all(color: NixColors.surfaceBorder),
-                            ),
-                            child: Row(
-                              children: [
-                                _assetButton(
-                                  context: context,
-                                  title: 'XMR',
-                                  isSelected: nixState.moneroSelectedAsset == CryptoAsset.xmr,
-                                  onTap: () => nixState.setMoneroAsset(CryptoAsset.xmr),
-                                ),
-                                _assetButton(
-                                  context: context,
-                                  title: 'BTC',
-                                  isSelected: nixState.moneroSelectedAsset == CryptoAsset.btc,
-                                  onTap: () => nixState.setMoneroAsset(CryptoAsset.btc),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: NixColors.surfaceCard,
-                              borderRadius: NixTokens.borderButtonCompact,
-                              border: Border.all(color: NixColors.surfaceBorder),
-                            ),
-                            child: Row(
-                              children: [
-                                _sideButton(
-                                  context: context,
-                                  title: nixState.moneroSelectedAsset == CryptoAsset.btc ? 'Comprar BTC' : 'Comprar XMR',
-                                  isSelected: nixState.moneroSelectedSide == MoneroP2pSide.sell,
-                                  onTap: () => nixState.setMoneroSide(MoneroP2pSide.sell),
-                                ),
-                                _sideButton(
-                                  context: context,
-                                  title: nixState.moneroSelectedAsset == CryptoAsset.btc ? 'Vender BTC' : 'Vender XMR',
-                                  isSelected: nixState.moneroSelectedSide == MoneroP2pSide.buy,
-                                  onTap: () => nixState.setMoneroSide(MoneroP2pSide.buy),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: NixColors.surfaceCard,
-                              borderRadius: NixTokens.borderButtonCompact,
-                              border: Border.all(color: NixColors.surfaceBorder),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: nixState.moneroSelectedFiat,
-                                dropdownColor: NixColors.surfaceElevatedHigh,
-                                style: TextStyle(
-                                  color: NixColors.textPrimary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                items: _fiatOptions(),
-                                selectedItemBuilder: _selectedFiatLabels,
-                                menuMaxHeight: 380,
-                                menuWidth: 235,
-                                onChanged: (v) {
-                                  if (v != null) nixState.setMoneroFiat(v);
-                                },
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                color: NixColors.surfaceCard,
+                                borderRadius: NixTokens.borderButtonCompact,
+                                border: Border.all(color: NixColors.surfaceBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  _assetButton(
+                                    context: context,
+                                    title: 'XMR',
+                                    isSelected: nixState.moneroSelectedAsset == CryptoAsset.xmr,
+                                    onTap: () => nixState.setMoneroAsset(CryptoAsset.xmr),
+                                  ),
+                                  _assetButton(
+                                    context: context,
+                                    title: 'BTC',
+                                    isSelected: nixState.moneroSelectedAsset == CryptoAsset.btc,
+                                    onTap: () => nixState.setMoneroAsset(CryptoAsset.btc),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              onChanged: nixState.setMoneroSearchQuery,
-                              style: TextStyle(color: NixColors.textPrimary, fontSize: 12.5),
-                              decoration: InputDecoration(
-                                hintText: 'Filtrar por método de pagamento, trader ou notas...',
-                                prefixIcon: Icon(Icons.search, size: 16, color: NixColors.textMuted),
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                border: OutlineInputBorder(
-                                  borderRadius: NixTokens.borderInput,
-                                  borderSide: BorderSide(color: NixColors.surfaceBorder),
+                            const SizedBox(width: 10),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: NixColors.surfaceCard,
+                                borderRadius: NixTokens.borderButtonCompact,
+                                border: Border.all(color: NixColors.surfaceBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  _sideButton(
+                                    context: context,
+                                    title: nixState.moneroSelectedAsset == CryptoAsset.btc ? 'Comprar BTC' : 'Comprar XMR',
+                                    isSelected: nixState.moneroSelectedSide == MoneroP2pSide.sell,
+                                    onTap: () => nixState.setMoneroSide(MoneroP2pSide.sell),
+                                  ),
+                                  _sideButton(
+                                    context: context,
+                                    title: nixState.moneroSelectedAsset == CryptoAsset.btc ? 'Vender BTC' : 'Vender XMR',
+                                    isSelected: nixState.moneroSelectedSide == MoneroP2pSide.buy,
+                                    onTap: () => nixState.setMoneroSide(MoneroP2pSide.buy),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: NixColors.surfaceCard,
+                                borderRadius: NixTokens.borderButtonCompact,
+                                border: Border.all(color: NixColors.surfaceBorder),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: nixState.moneroSelectedFiat,
+                                  dropdownColor: NixColors.surfaceElevatedHigh,
+                                  style: TextStyle(
+                                    color: NixColors.textPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  items: _fiatOptions(),
+                                  selectedItemBuilder: _selectedFiatLabels,
+                                  menuMaxHeight: 380,
+                                  menuWidth: 235,
+                                  onChanged: (v) {
+                                    if (v != null) nixState.setMoneroFiat(v);
+                                  },
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            SizedBox(
+                              width: 260,
+                              child: TextField(
+                                onChanged: nixState.setMoneroSearchQuery,
+                                style: TextStyle(color: NixColors.textPrimary, fontSize: 12.5),
+                                decoration: InputDecoration(
+                                  hintText: 'Filtrar por método de pagamento, trader ou notas...',
+                                  prefixIcon: Icon(Icons.search, size: 16, color: NixColors.textMuted),
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  border: OutlineInputBorder(
+                                    borderRadius: NixTokens.borderInput,
+                                    borderSide: BorderSide(color: NixColors.surfaceBorder),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                     const SizedBox(height: 10),
@@ -854,7 +858,7 @@ class _MoneroOrderCard extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, cardConstraints) {
-        final isCompact = cardConstraints.maxWidth < 640;
+        final isCompact = cardConstraints.maxWidth < 760;
 
         return Container(
           padding: const EdgeInsets.all(16),

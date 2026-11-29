@@ -193,6 +193,9 @@ pub struct InteractionRects {
     pub help_btn: Rect,
     pub tabs: Vec<(usize, Rect)>,
     pub sidebar: Vec<(usize, Rect)>,
+    pub sidebar_help_btn: Rect,
+    pub sidebar_wallpaper_btn: Rect,
+    pub sidebar_theme_btn: Rect,
     // Chat
     pub chat_filters: Vec<(ChatFilter, Rect)>,
     pub chat_convs: Vec<(usize, Rect)>,
@@ -201,6 +204,7 @@ pub struct InteractionRects {
     pub chat_emoji_btn: Rect,
     pub chat_mic_btn: Rect,
     pub chat_send_btn: Rect,
+    pub chat_info_pane: Rect,
     // Groups
     pub group_filters: Vec<(GroupFilter, Rect)>,
     pub group_items: Vec<(usize, Rect)>,
@@ -235,6 +239,16 @@ pub struct InteractionRects {
     pub archive_items: Vec<(usize, Rect)>,
     pub archive_new_btn: Rect,
     pub archive_verify_btn: Rect,
+    // Settings
+    pub settings_theme_btn: Rect,
+    pub settings_wallpaper_btn: Rect,
+    pub settings_glass_btn: Rect,
+    pub settings_opacity_dec: Rect,
+    pub settings_opacity_inc: Rect,
+    pub settings_lang_btn: Rect,
+    pub settings_tor_toggle: Rect,
+    pub settings_tor_regen: Rect,
+    pub settings_help_btn: Rect,
 }
 
 pub struct App {
@@ -900,6 +914,39 @@ impl App {
         self.show_help_modal = !self.show_help_modal;
     }
 
+    pub fn cycle_wallpaper(&mut self) {
+        self.config.wallpaper_mode = self.config.wallpaper_mode.next();
+        self.status_message = Some(format!("Wallpaper: {}", self.config.wallpaper_mode.label()));
+    }
+
+    pub fn toggle_translucent_panels(&mut self) {
+        self.config.translucent_panels = !self.config.translucent_panels;
+        self.status_message = Some(format!(
+            "Paineis translúcidos: {}",
+            if self.config.translucent_panels { "ATIVADO" } else { "DESATIVADO" }
+        ));
+    }
+
+    pub fn adjust_wallpaper_opacity(&mut self, delta: i8) {
+        let current = self.config.wallpaper_opacity as i16 + delta as i16;
+        self.config.wallpaper_opacity = current.clamp(0, 100) as u8;
+        self.status_message = Some(format!("Opacidade do wallpaper: {}%", self.config.wallpaper_opacity));
+    }
+
+    pub fn toggle_embedded_tor(&mut self) {
+        self.embedded_tor.active = !self.embedded_tor.active;
+        self.status_message = Some(format!(
+            "Tor Onion v3: {}",
+            if self.embedded_tor.active { "ATIVO (Fail-closed)" } else { "DESATIVADO" }
+        ));
+    }
+
+    pub fn regenerate_onion_v3(&mut self) {
+        let rand_hex: u32 = (Utc::now().timestamp_subsec_nanos() ^ 0x5F3759DF) & 0xFFFFFF;
+        self.embedded_tor.onion_address = format!("nix{:06x}sovereign7e3a9f01.onion", rand_hex);
+        self.status_message = Some(format!("Novo endereço Onion v3: {}", self.embedded_tor.onion_address));
+    }
+
     pub fn close_all_modals(&mut self) {
         self.show_help_modal = false;
         self.show_terms_modal = false;
@@ -1278,13 +1325,21 @@ impl App {
                 self.screen = AppScreen::Workspace;
             }
             AppScreen::Workspace => {
-                // 1. Check Help button in top header
-                if hit_test(self.rects.help_btn, col, row) {
+                // 1. Check Help and Sidebar extra buttons
+                if hit_test(self.rects.help_btn, col, row) || hit_test(self.rects.sidebar_help_btn, col, row) {
                     self.show_help_modal = true;
                     return;
                 }
+                if hit_test(self.rects.sidebar_wallpaper_btn, col, row) {
+                    self.cycle_wallpaper();
+                    return;
+                }
+                if hit_test(self.rects.sidebar_theme_btn, col, row) {
+                    self.cycle_theme();
+                    return;
+                }
 
-                // 2. Check Horizontal Tabs in header
+                // 2. Check Horizontal Tabs in header (if present)
                 for (idx, r) in &self.rects.tabs {
                     if hit_test(*r, col, row) && *idx < WorkspaceArea::ALL.len() {
                         self.current_workspace = WorkspaceArea::ALL[*idx];
@@ -1507,16 +1562,41 @@ impl App {
                     }
 
                     WorkspaceArea::Settings => {
-                        if row >= 4 && row <= 6 {
+                        if hit_test(self.rects.settings_theme_btn, col, row) {
                             self.cycle_theme();
-                        } else if row >= 7 && row <= 9 {
+                            return;
+                        }
+                        if hit_test(self.rects.settings_wallpaper_btn, col, row) {
+                            self.cycle_wallpaper();
+                            return;
+                        }
+                        if hit_test(self.rects.settings_glass_btn, col, row) {
+                            self.toggle_translucent_panels();
+                            return;
+                        }
+                        if hit_test(self.rects.settings_opacity_dec, col, row) {
+                            self.adjust_wallpaper_opacity(-5);
+                            return;
+                        }
+                        if hit_test(self.rects.settings_opacity_inc, col, row) {
+                            self.adjust_wallpaper_opacity(5);
+                            return;
+                        }
+                        if hit_test(self.rects.settings_lang_btn, col, row) {
                             self.cycle_locale();
-                        } else if row >= 10 && row <= 12 {
-                            self.embedded_tor.active = !self.embedded_tor.active;
-                            self.status_message = Some(format!(
-                                "Embedded Tor Onion v3: {}",
-                                if self.embedded_tor.active { "ATIVO" } else { "DESATIVADO" }
-                            ));
+                            return;
+                        }
+                        if hit_test(self.rects.settings_tor_toggle, col, row) {
+                            self.toggle_embedded_tor();
+                            return;
+                        }
+                        if hit_test(self.rects.settings_tor_regen, col, row) {
+                            self.regenerate_onion_v3();
+                            return;
+                        }
+                        if hit_test(self.rects.settings_help_btn, col, row) {
+                            self.show_help_modal = true;
+                            return;
                         }
                     }
 

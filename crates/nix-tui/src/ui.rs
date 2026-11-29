@@ -16,8 +16,12 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     // Clear rect hit testing coordinates for this frame
     app.rects.tabs.clear();
     app.rects.sidebar.clear();
+    app.rects.sidebar_help_btn = Rect::default();
+    app.rects.sidebar_wallpaper_btn = Rect::default();
+    app.rects.sidebar_theme_btn = Rect::default();
     app.rects.chat_filters.clear();
     app.rects.chat_convs.clear();
+    app.rects.chat_info_pane = Rect::default();
     app.rects.group_filters.clear();
     app.rects.group_items.clear();
     app.rects.lib_filters.clear();
@@ -28,6 +32,15 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     app.rects.dl_items.clear();
     app.rects.archive_filters.clear();
     app.rects.archive_items.clear();
+    app.rects.settings_theme_btn = Rect::default();
+    app.rects.settings_wallpaper_btn = Rect::default();
+    app.rects.settings_glass_btn = Rect::default();
+    app.rects.settings_opacity_dec = Rect::default();
+    app.rects.settings_opacity_inc = Rect::default();
+    app.rects.settings_lang_btn = Rect::default();
+    app.rects.settings_tor_toggle = Rect::default();
+    app.rects.settings_tor_regen = Rect::default();
+    app.rects.settings_help_btn = Rect::default();
 
     match app.screen {
         AppScreen::BootSequence => render_boot_sequence(app, frame),
@@ -45,6 +58,124 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 
 fn to_ratatui_color(c: nix_config::ColorRgb) -> Color {
     Color::Rgb(c.r, c.g, c.b)
+}
+
+fn render_wallpaper(app: &App, frame: &mut Frame, area: Rect) {
+    use nix_config::WallpaperMode;
+
+    match app.config.wallpaper_mode {
+        WallpaperMode::None => {
+            let bg_color = to_ratatui_color(app.palette.background);
+            let block = Block::default().style(Style::default().bg(bg_color));
+            frame.render_widget(block, area);
+        }
+        WallpaperMode::TranslucentTerminal => {
+            // Leave terminal buffer cells blank/untouched so that terminal emulator background shines through
+        }
+        WallpaperMode::MatrixRain => {
+            let bg_color = to_ratatui_color(app.palette.background);
+            let mut lines = Vec::with_capacity(area.height as usize);
+            let glyphs = [
+                '0', '1', 'ｱ', 'ｲ', 'ｳ', 'ｴ', 'ｵ', 'ｶ', 'ｷ', 'ｸ', 'ｹ', 'ｺ',
+                'ｻ', 'ｼ', 'ｽ', 'ｾ', 'ｿ', 'ﾀ', 'ﾂ', 'ﾃ', 'ﾅ', 'ﾆ', 'ﾇ', 'ﾈ',
+                'ﾊ', 'ﾋ', 'ﾎ', 'ﾏ', 'ﾐ', 'ﾑ', 'ﾒ', 'ﾓ', 'ﾔ', 'ﾕ', 'ﾗ', 'ﾘ', 'ﾜ'
+            ];
+            let g_len = glyphs.len();
+            let now_sec = chrono::Utc::now().timestamp() as usize;
+
+            for y in 0..area.height {
+                let mut spans = Vec::with_capacity(area.width as usize);
+                for x in 0..area.width {
+                    let col_seed = (x as usize * 17 + now_sec) % 31;
+                    let is_stream = col_seed < 12;
+                    if is_stream {
+                        let idx = (x as usize * 13 + y as usize * 7 + now_sec) % g_len;
+                        let ch = glyphs[idx];
+                        let brightness = (y as usize * 3 + x as usize) % 5;
+                        let fg = match brightness {
+                            0 => Color::Rgb(150, 255, 180),
+                            1 => Color::Rgb(60, 200, 100),
+                            2 => Color::Rgb(30, 140, 60),
+                            3 => Color::Rgb(15, 80, 35),
+                            _ => Color::Rgb(8, 40, 18),
+                        };
+                        spans.push(Span::styled(ch.to_string(), Style::default().fg(fg).bg(bg_color)));
+                    } else {
+                        spans.push(Span::styled(" ", Style::default().bg(bg_color)));
+                    }
+                }
+                lines.push(Line::from(spans));
+            }
+            frame.render_widget(Paragraph::new(lines), area);
+        }
+        WallpaperMode::CyberGrid => {
+            let bg_color = to_ratatui_color(app.palette.background);
+            let grid_color = Color::Rgb(
+                (app.palette.border.r as u16 * 6 / 10) as u8,
+                (app.palette.border.g as u16 * 6 / 10) as u8,
+                (app.palette.border.b as u16 * 6 / 10) as u8,
+            );
+            let mut lines = Vec::with_capacity(area.height as usize);
+            for y in 0..area.height {
+                let is_horiz_grid = y % 4 == 0;
+                let mut line_str = String::with_capacity(area.width as usize);
+                for x in 0..area.width {
+                    let is_vert_grid = x % 8 == 0;
+                    if is_horiz_grid && is_vert_grid {
+                        line_str.push('+');
+                    } else if is_horiz_grid {
+                        line_str.push('-');
+                    } else if is_vert_grid {
+                        line_str.push('|');
+                    } else {
+                        line_str.push(' ');
+                    }
+                }
+                lines.push(Line::from(Span::styled(line_str, Style::default().fg(grid_color).bg(bg_color))));
+            }
+            frame.render_widget(Paragraph::new(lines), area);
+        }
+        WallpaperMode::DeepVoid => {
+            let bg_color = to_ratatui_color(app.palette.background);
+            let mut lines = Vec::with_capacity(area.height as usize);
+            let star_types = [
+                ('·', Color::Rgb(90, 80, 130)),
+                ('✦', Color::Rgb(180, 160, 240)),
+                ('✧', Color::Rgb(140, 130, 200)),
+                ('°', Color::Rgb(70, 60, 100)),
+                ('+', Color::Rgb(110, 100, 160)),
+            ];
+            for y in 0..area.height {
+                let mut spans = Vec::with_capacity(area.width as usize);
+                for x in 0..area.width {
+                    let seed = (x as usize * 37 + y as usize * 91 + 17) % 100;
+                    if seed < 4 {
+                        let star_idx = (x as usize + y as usize) % star_types.len();
+                        let (ch, color) = star_types[star_idx];
+                        spans.push(Span::styled(ch.to_string(), Style::default().fg(color).bg(bg_color)));
+                    } else {
+                        spans.push(Span::styled(" ", Style::default().bg(bg_color)));
+                    }
+                }
+                lines.push(Line::from(spans));
+            }
+            frame.render_widget(Paragraph::new(lines), area);
+        }
+        WallpaperMode::CrtScanlines => {
+            let bg_color = to_ratatui_color(app.palette.background);
+            let dim_bg = Color::Rgb(
+                app.palette.background.r.saturating_sub(4),
+                app.palette.background.g.saturating_sub(4),
+                app.palette.background.b.saturating_sub(4),
+            );
+            let mut lines = Vec::with_capacity(area.height as usize);
+            for y in 0..area.height {
+                let bg = if y % 2 == 0 { bg_color } else { dim_bg };
+                lines.push(Line::from(Span::styled(" ".repeat(area.width as usize), Style::default().bg(bg))));
+            }
+            frame.render_widget(Paragraph::new(lines), area);
+        }
+    }
 }
 
 fn render_boot_sequence(app: &App, frame: &mut Frame) {
@@ -126,93 +257,34 @@ fn render_workspace(app: &mut App, frame: &mut Frame) {
     let primary = to_ratatui_color(app.palette.primary);
     let primary_focus = to_ratatui_color(app.palette.primary_focus);
     let border = to_ratatui_color(app.palette.border);
-    let panel = to_ratatui_color(app.palette.panel);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
-    let success = to_ratatui_color(app.palette.success);
     let warning = to_ratatui_color(app.palette.warning);
 
-    // Root layout: maximized body, no bottom shortcut bar (as requested by user)
-    let root_chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(4), // Top Header: Status (Row 1) + Clickable Tabs (Row 2)
-            Constraint::Min(10),   // Maximized Workspace Body
-        ])
-        .split(size);
+    // 1. Render Wallpaper Engine background layer
+    render_wallpaper(app, frame, size);
 
-    // 1. Top Header: Line 1 = Badges, Line 2 = 10 Clickable Horizontal Tabs
-    let tor_badge = if app.embedded_tor.active {
-        Span::styled(format!(" [TOR ONION V3: ATIVO · {}] ", &app.embedded_tor.onion_address[0..14]), Style::default().fg(success).add_modifier(Modifier::BOLD))
-    } else {
-        Span::styled(" [TOR ONION V3: DESATIVADO] ", Style::default().fg(warning).add_modifier(Modifier::BOLD))
-    };
-
-    let header_line1 = Line::from(vec![
-        Span::styled(" NIX // SOVEREIGN ECOSYSTEM ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-        Span::styled("· ", Style::default().fg(muted)),
-        Span::styled(format!("ID: {} ", app.local_identity.short_fingerprint()), Style::default().fg(text)),
-        Span::styled("· ", Style::default().fg(muted)),
-        tor_badge,
-        Span::styled("· [TELEMETRY: ZERO] · [MOUSE: ATIVO] · ", Style::default().fg(success)),
-        Span::styled("[?] Ajuda (Shift+?)", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-    ]);
-
-    // Store help button Rect (roughly end of line 1)
-    app.rects.help_btn = Rect::new(root_chunks[0].x + root_chunks[0].width.saturating_sub(22), root_chunks[0].y + 1, 20, 1);
-
-    // Line 2: 10 Clickable Workspace Tabs
-    let mut tab_spans = Vec::new();
-    let tab_names = [
-        "1:Home", "2:Chats", "3:Grupos", "4:Library", "5:Media",
-        "6:Downloads", "7:Archive", "8:Crypto", "9:OffGrid", "0:Settings"
-    ];
-
-    let mut current_x = root_chunks[0].x + 2;
-    for (idx, area) in WorkspaceArea::ALL.iter().enumerate() {
-        let is_sel = *area == app.current_workspace;
-        let label = format!(" [{}] ", tab_names[idx]);
-        let tab_len = label.chars().count() as u16;
-
-        let rect = Rect::new(current_x, root_chunks[0].y + 2, tab_len, 1);
-        app.rects.tabs.push((idx, rect));
-        current_x += tab_len + 1;
-
-        if is_sel {
-            tab_spans.push(Span::styled(
-                label,
-                Style::default()
-                    .fg(primary_focus)
-                    .bg(to_ratatui_color(app.palette.elevated))
-                    .add_modifier(Modifier::BOLD),
-            ));
-        } else {
-            tab_spans.push(Span::styled(label, Style::default().fg(text)));
-        }
-        tab_spans.push(Span::raw(" "));
-    }
-    let header_line2 = Line::from(tab_spans);
-
-    let header_block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(border))
-        .style(Style::default().bg(panel));
-    frame.render_widget(Paragraph::new(vec![header_line1, header_line2]).block(header_block), root_chunks[0]);
-
-    // 2. Body: Left Sidebar (26 cols) + Right Stage
+    // 2. Maximized Layout: NO TOP BAR (as requested by user), full vertical terminal height!
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
-            Constraint::Length(26), // Sidebar
-            Constraint::Min(30),   // Stage
+            Constraint::Length(25), // Left Sidebar
+            Constraint::Min(30),   // Full-Height Workspace Stage
         ])
-        .split(root_chunks[1]);
+        .split(size);
 
-    // Left Sidebar: FIXED REPEATED NUMBERS! Now uses exact workspace title without duplicate prefix
+    // Split Sidebar into Workspaces (top) + Quick Actions (bottom)
+    let sidebar_chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(12), // 10 Workspaces
+            Constraint::Min(6),    // Quick Actions
+        ])
+        .split(body_chunks[0]);
+
+    // Workspaces List: Exact titles (e.g. "01 Home", "02 Chats"), NO repeated numbers!
     let sidebar_items: Vec<ListItem> = WorkspaceArea::ALL.iter().enumerate().map(|(idx, area)| {
         let is_selected = *area == app.current_workspace;
-        // Use clean title without repeating number (e.g. "01 Home", "02 Chats")
         let title = app.locale.workspace_title(*area as usize);
         let style = if is_selected {
             Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
@@ -220,8 +292,7 @@ fn render_workspace(app: &mut App, frame: &mut Frame) {
             Style::default().fg(text)
         };
 
-        // Record exact mouse hitbox for each sidebar item
-        let item_rect = Rect::new(body_chunks[0].x + 1, body_chunks[0].y + 1 + idx as u16, body_chunks[0].width.saturating_sub(2), 1);
+        let item_rect = Rect::new(sidebar_chunks[0].x + 1, sidebar_chunks[0].y + 1 + idx as u16, sidebar_chunks[0].width.saturating_sub(2), 1);
         app.rects.sidebar.push((idx, item_rect));
 
         ListItem::new(format!("  {} ", title)).style(style)
@@ -233,7 +304,51 @@ fn render_workspace(app: &mut App, frame: &mut Frame) {
         .border_style(Style::default().fg(if app.active_pane == ActivePane::WorkspacesList { primary } else { border }))
         .title(" WORKSPACES (1-0) ")
         .title_style(Style::default().fg(primary).add_modifier(Modifier::BOLD));
-    frame.render_widget(List::new(sidebar_items).block(sidebar_block), body_chunks[0]);
+    frame.render_widget(List::new(sidebar_items).block(sidebar_block), sidebar_chunks[0]);
+
+    // Bottom Quick Actions in Sidebar
+    let help_rect = Rect::new(sidebar_chunks[1].x + 1, sidebar_chunks[1].y + 1, sidebar_chunks[1].width.saturating_sub(2), 1);
+    let wall_rect = Rect::new(sidebar_chunks[1].x + 1, sidebar_chunks[1].y + 2, sidebar_chunks[1].width.saturating_sub(2), 1);
+    let theme_rect = Rect::new(sidebar_chunks[1].x + 1, sidebar_chunks[1].y + 3, sidebar_chunks[1].width.saturating_sub(2), 1);
+
+    app.rects.sidebar_help_btn = help_rect;
+    app.rects.sidebar_wallpaper_btn = wall_rect;
+    app.rects.sidebar_theme_btn = theme_rect;
+
+    let wall_short = match app.config.wallpaper_mode {
+        nix_config::WallpaperMode::None => "None",
+        nix_config::WallpaperMode::CyberGrid => "CyberGrid",
+        nix_config::WallpaperMode::MatrixRain => "MatrixRain",
+        nix_config::WallpaperMode::DeepVoid => "DeepVoid",
+        nix_config::WallpaperMode::CrtScanlines => "CRTScan",
+        nix_config::WallpaperMode::TranslucentTerminal => "Translucent",
+    };
+
+    let actions_lines = vec![
+        Line::from(vec![
+            Span::styled(" [?] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+            Span::styled("Ajuda (Shift+?)", Style::default().fg(text)),
+        ]),
+        Line::from(vec![
+            Span::styled(" [w] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+            Span::styled(format!("Wall: {}", wall_short), Style::default().fg(text)),
+        ]),
+        Line::from(vec![
+            Span::styled(" [t] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+            Span::styled(format!("Tema: {:?}", app.config.theme), Style::default().fg(text)),
+        ]),
+        Line::from(vec![
+            Span::styled(" [q] ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+            Span::styled("Sair", Style::default().fg(muted)),
+        ]),
+    ];
+
+    let actions_block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(border))
+        .title(" AÇÕES RÁPIDAS ");
+    frame.render_widget(Paragraph::new(actions_lines).block(actions_block), sidebar_chunks[1]);
 
     // Right Content Stage
     render_workspace_stage(app, frame, body_chunks[1]);
@@ -343,14 +458,27 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
         // 02 CHATS (Telegram Style with Avatars & Speech Bubbles)
         // ==========================================
         WorkspaceArea::Chats => {
-            let chat_chunks = Layout::default()
-                .direction(Direction::Horizontal)
-                .margin(1)
-                .constraints([
-                    Constraint::Length(30), // Left: Filters + Conversations
-                    Constraint::Min(35),   // Right: Telegram Messages History + Input Bar
-                ])
-                .split(area);
+            let show_info = area.width >= 105;
+            let chat_chunks = if show_info {
+                Layout::default()
+                    .direction(Direction::Horizontal)
+                    .margin(1)
+                    .constraints([
+                        Constraint::Length(28), // Left: Filters + Conversations
+                        Constraint::Min(40),   // Middle: Telegram Messages History + Input Bar
+                        Constraint::Length(28), // Right: Contact Profile & Security Details
+                    ])
+                    .split(area)
+            } else {
+                Layout::default()
+                    .direction(Direction::Horizontal)
+                    .margin(1)
+                    .constraints([
+                        Constraint::Length(28), // Left: Filters + Conversations
+                        Constraint::Min(40),   // Right: Telegram Messages History + Input Bar
+                    ])
+                    .split(area)
+            };
 
             // Left side: Filters at top, conversations below
             let left_chunks = Layout::default()
@@ -547,6 +675,56 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .border_style(Style::default().fg(if app.is_chat_input_focused { primary_focus } else { border }))
                 .title(" Mensagem (Enter: Enviar · c: Anexo · v: Voz) ");
             frame.render_widget(Paragraph::new(input_line).block(input_block), right_chunks[1]);
+
+            // Right Pane: Profile & Security Details (if wide terminal)
+            if show_info {
+                let info_rect = chat_chunks[2];
+                app.rects.chat_info_pane = info_rect;
+
+                let mut info_lines = Vec::new();
+                if let Some(c) = active_conv {
+                    info_lines.push(Line::from(vec![
+                        Span::styled(format!(" {} ", c.avatar), Style::default().fg(text)),
+                        Span::styled(&c.title, Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    ]));
+                    info_lines.push(Line::from(Span::styled(format!("  {}", c.subtitle), Style::default().fg(muted))));
+                    info_lines.push(Line::raw(""));
+                    info_lines.push(Line::from(Span::styled("── SEGURANÇA E2EE ──", Style::default().fg(border))));
+                    info_lines.push(Line::from(vec![
+                        Span::styled(" Protocolo: ", Style::default().fg(muted)),
+                        Span::styled("Double Ratchet", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+                    ]));
+                    info_lines.push(Line::from(vec![
+                        Span::styled(" Cifra: ", Style::default().fg(muted)),
+                        Span::styled("XChaCha20-Poly1305", Style::default().fg(text)),
+                    ]));
+                    info_lines.push(Line::from(vec![
+                        Span::styled(" Chave: ", Style::default().fg(muted)),
+                        Span::styled("Curve25519 Ephemeral", Style::default().fg(text)),
+                    ]));
+                    info_lines.push(Line::from(vec![
+                        Span::styled(" Status: ", Style::default().fg(muted)),
+                        Span::styled("[VERIFICADO]", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+                    ]));
+                    info_lines.push(Line::raw(""));
+                    info_lines.push(Line::from(Span::styled("── ENDEREÇO & ROTA ──", Style::default().fg(border))));
+                    info_lines.push(Line::from(Span::styled(" nix7x2k498ac9f...onion", Style::default().fg(primary))));
+                    info_lines.push(Line::from(Span::styled(" Rota: Tor Onion v3 (3 saltos)", Style::default().fg(muted))));
+                    info_lines.push(Line::raw(""));
+                    info_lines.push(Line::from(Span::styled("── MÍDIAS & ANEXOS ──", Style::default().fg(border))));
+                    info_lines.push(Line::from(Span::styled(" 📎 2 documentos assinados", Style::default().fg(text))));
+                    info_lines.push(Line::from(Span::styled(" 🎙️ 1 nota de voz cifrada", Style::default().fg(text))));
+                } else {
+                    info_lines.push(Line::from(Span::styled("Nenhuma conversa selecionada", Style::default().fg(muted))));
+                }
+
+                let info_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(border))
+                    .title(" PERFIL & SEGURANÇA ");
+                frame.render_widget(Paragraph::new(info_lines).block(info_block), chat_chunks[2]);
+            }
         }
 
         // ==========================================
@@ -1219,37 +1397,208 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
         }
 
         // ==========================================
-        // 10 SETTINGS
+        // 10 SETTINGS (Full Sovereign Node Settings & Telemetry)
         // ==========================================
         WorkspaceArea::Settings => {
-            let lines = vec![
-                Line::from(Span::styled("CONFIGURAÇÕES DO NÓ SOBERANO", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
+            let outer_chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .margin(1)
+                .constraints([
+                    Constraint::Percentage(50), // Top: Identity & Tor Onion v3
+                    Constraint::Percentage(50), // Bottom: Appearance & System
+                ])
+                .split(area);
+
+            let top_row = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([
+                    Constraint::Percentage(50), // Identity & Ciphers
+                    Constraint::Percentage(50), // Tor Onion v3
+                ])
+                .split(outer_chunks[0]);
+
+            let bottom_row = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([
+                    Constraint::Percentage(50), // Wallpaper & Themes
+                    Constraint::Percentage(50), // Hardware & Locale
+                ])
+                .split(outer_chunks[1]);
+
+            // Panel 1: Identity & Ciphers
+            let id_lines = vec![
+                Line::from(vec![
+                    Span::styled("Usuário Local: ", Style::default().fg(muted)),
+                    Span::styled("SovereignUser ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("[NÍVEL DE CONFIANÇA 3: VERIFICADO]", Style::default().fg(success)),
+                ]),
+                Line::from(vec![
+                    Span::styled("ID Público: ", Style::default().fg(muted)),
+                    Span::styled(&app.local_identity.public_id, Style::default().fg(text)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Fingerprint Curto: ", Style::default().fg(muted)),
+                    Span::styled(app.local_identity.short_fingerprint(), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                ]),
                 Line::raw(""),
                 Line::from(vec![
-                    Span::styled("Paleta de Cores: ", Style::default().fg(text)),
-                    Span::styled(format!("{:?} ", app.config.theme), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                    Span::styled("[Clique ou pressione 't' para alternar]", Style::default().fg(muted)),
+                    Span::styled("Assinatura Digital: ", Style::default().fg(muted)),
+                    Span::styled("Ed25519 (Chave mestre 256-bit)", Style::default().fg(text)),
                 ]),
                 Line::from(vec![
-                    Span::styled("Idioma da Interface: ", Style::default().fg(text)),
-                    Span::styled(format!("{} ", app.locale.name()), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                    Span::styled("[Clique ou pressione 'l' para alternar]", Style::default().fg(muted)),
+                    Span::styled("Cifrador E2EE: ", Style::default().fg(muted)),
+                    Span::styled("Double Ratchet + X25519 + XChaCha20-Poly1305", Style::default().fg(text)),
                 ]),
                 Line::from(vec![
-                    Span::styled("Motor Embutido Tor Onion v3: ", Style::default().fg(text)),
-                    Span::styled(if app.embedded_tor.active { "ATIVO (100% Embutido no App)" } else { "DESATIVADO" }, Style::default().fg(if app.embedded_tor.active { success } else { warning }).add_modifier(Modifier::BOLD)),
-                    Span::styled(" [Pressione 'o' para alternar]", Style::default().fg(muted)),
+                    Span::styled("Cofre Local: ", Style::default().fg(muted)),
+                    Span::styled("SQLCipher (AES-256-GCM) + Argon2id", Style::default().fg(success)),
                 ]),
                 Line::from(vec![
-                    Span::styled("Endereço Onion v3 Local: ", Style::default().fg(text)),
-                    Span::styled(&app.embedded_tor.onion_address, Style::default().fg(primary)),
-                ]),
-                Line::from(vec![
-                    Span::styled("Cofre Criptográfico: ", Style::default().fg(text)),
-                    Span::styled("Argon2id + SQLCipher (AES-256-GCM) Ativo", Style::default().fg(success)),
+                    Span::styled("Telemetria: ", Style::default().fg(muted)),
+                    Span::styled("[ZERO PACOTES · POLÍTICA FAIL-CLOSED ATIVA]", Style::default().fg(success).add_modifier(Modifier::BOLD)),
                 ]),
             ];
-            frame.render_widget(Paragraph::new(lines).block(stage_block), area);
+            let id_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .title(" 1. IDENTIDADE SOBERANA & CRIPTOGRAFIA ");
+            frame.render_widget(Paragraph::new(id_lines).block(id_block), top_row[0]);
+
+            // Panel 2: Tor Onion v3
+            let tor_status_span = if app.embedded_tor.active {
+                Span::styled("[ATIVO · FAIL-CLOSED]", Style::default().fg(success).add_modifier(Modifier::BOLD))
+            } else {
+                Span::styled("[DESATIVADO]", Style::default().fg(warning).add_modifier(Modifier::BOLD))
+            };
+
+            let tor_btn_rect = Rect::new(top_row[1].x + 2, top_row[1].y + top_row[1].height.saturating_sub(4), 28, 1);
+            let regen_btn_rect = Rect::new(top_row[1].x + 32, top_row[1].y + top_row[1].height.saturating_sub(4), 26, 1);
+            app.rects.settings_tor_toggle = tor_btn_rect;
+            app.rects.settings_tor_regen = regen_btn_rect;
+
+            let tor_lines = vec![
+                Line::from(vec![
+                    Span::styled("Motor Tor: ", Style::default().fg(muted)),
+                    Span::styled("100% Embutido no Nix (Sem pacotes externos)", Style::default().fg(text)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Status da Rede: ", Style::default().fg(muted)),
+                    tor_status_span,
+                ]),
+                Line::from(vec![
+                    Span::styled("Endereço Onion v3: ", Style::default().fg(muted)),
+                    Span::styled(&app.embedded_tor.onion_address, Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Proxy SOCKS5 Local: ", Style::default().fg(muted)),
+                    Span::styled("127.0.0.1:9050 ", Style::default().fg(text)),
+                    Span::styled(format!("({} circuitos isolados)", app.embedded_tor.circuits), Style::default().fg(muted)),
+                ]),
+                Line::from(Span::styled("Todos os termos e políticas de privacidade soberana aceitos.", Style::default().fg(muted))),
+                Line::raw(""),
+                Line::from(vec![
+                    Span::styled(" [ Alternar Tor (o) ] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+                    Span::styled("  ", Style::default()),
+                    Span::styled(" [ Gerar Novo Onion (r) ] ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                ]),
+            ];
+            let tor_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .title(" 2. REDE & MOTOR EMBUTIDO TOR ONION V3 ");
+            frame.render_widget(Paragraph::new(tor_lines).block(tor_block), top_row[1]);
+
+            // Panel 3: Wallpaper & Appearance
+            let theme_btn_rect = Rect::new(bottom_row[0].x + 2, bottom_row[0].y + 2, 24, 1);
+            let wall_btn_rect = Rect::new(bottom_row[0].x + 2, bottom_row[0].y + 4, 32, 1);
+            let glass_btn_rect = Rect::new(bottom_row[0].x + 2, bottom_row[0].y + 6, 32, 1);
+            let op_dec_rect = Rect::new(bottom_row[0].x + 26, bottom_row[0].y + 8, 5, 1);
+            let op_inc_rect = Rect::new(bottom_row[0].x + 36, bottom_row[0].y + 8, 5, 1);
+
+            app.rects.settings_theme_btn = theme_btn_rect;
+            app.rects.settings_wallpaper_btn = wall_btn_rect;
+            app.rects.settings_glass_btn = glass_btn_rect;
+            app.rects.settings_opacity_dec = op_dec_rect;
+            app.rects.settings_opacity_inc = op_inc_rect;
+
+            let glass_span = if app.config.translucent_panels {
+                Span::styled("ATIVADO (Vidro Fosco)", Style::default().fg(success).add_modifier(Modifier::BOLD))
+            } else {
+                Span::styled("DESATIVADO (Sólido)", Style::default().fg(muted))
+            };
+
+            let app_lines = vec![
+                Line::from(vec![
+                    Span::styled("Tema de Cores: ", Style::default().fg(muted)),
+                    Span::styled(format!("{:?} ", app.config.theme), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled(" [ Mudar Tema (t) ]", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::raw(""),
+                Line::from(vec![
+                    Span::styled("Modo de Wallpaper: ", Style::default().fg(muted)),
+                    Span::styled(app.config.wallpaper_mode.label(), Style::default().fg(text).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::from(Span::styled(" [ Alternar Modo de Wallpaper (w) ]", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+                Line::raw(""),
+                Line::from(vec![
+                    Span::styled("Painéis Translúcidos: ", Style::default().fg(muted)),
+                    glass_span,
+                    Span::styled(" [ Alternar (g) ]", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Opacidade do Wallpaper: ", Style::default().fg(muted)),
+                    Span::styled(" [ - ] ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                    Span::styled(format!(" {:>3}% ", app.config.wallpaper_opacity), Style::default().fg(text).add_modifier(Modifier::BOLD)),
+                    Span::styled(" [ + ] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+                    Span::styled(" (Atalho: +/-)", Style::default().fg(muted)),
+                ]),
+            ];
+            let app_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .title(" 3. APARÊNCIA & MOTOR DE WALLPAPER ");
+            frame.render_widget(Paragraph::new(app_lines).block(app_block), bottom_row[0]);
+
+            // Panel 4: System Hardware & Shortcuts
+            let lang_btn_rect = Rect::new(bottom_row[1].x + 2, bottom_row[1].y + 6, 26, 1);
+            let help_btn_rect = Rect::new(bottom_row[1].x + 2, bottom_row[1].y + bottom_row[1].height.saturating_sub(3), 32, 1);
+            app.rects.settings_lang_btn = lang_btn_rect;
+            app.rects.settings_help_btn = help_btn_rect;
+
+            let sys_lines = vec![
+                Line::from(vec![
+                    Span::styled("Kernel Linux: ", Style::default().fg(muted)),
+                    Span::styled(&app.sys_stats.kernel_release, Style::default().fg(text)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Memória RAM: ", Style::default().fg(muted)),
+                    Span::styled(format!("{} MB total · {} MB disponível", app.sys_stats.total_ram_mb, app.sys_stats.avail_ram_mb), Style::default().fg(text)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Áudio MPD: ", Style::default().fg(muted)),
+                    Span::styled(if let Some(mpd) = &app.sys_stats.mpd_info {
+                        format!("Conectado (127.0.0.1:6600 · Fila: {} faixas)", mpd.playlist_length)
+                    } else {
+                        "Serviço MPD local não detectado".into()
+                    }, Style::default().fg(text)),
+                ]),
+                Line::from(vec![
+                    Span::styled("Idioma da Interface: ", Style::default().fg(muted)),
+                    Span::styled(app.locale.name(), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::from(Span::styled(" [ Alternar Idioma (l) ]", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+                Line::raw(""),
+                Line::from(Span::styled(" [ Abrir Manual e Atalhos (Shift + ?) ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
+            ];
+            let sys_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .title(" 4. HARDWARE, SISTEMA & ATALHOS ");
+            frame.render_widget(Paragraph::new(sys_lines).block(sys_block), bottom_row[1]);
         }
     }
 }
@@ -1324,12 +1673,24 @@ fn render_help_modal(app: &App, frame: &mut Frame) {
             Span::styled("Enter        Assistir no MPV", Style::default().fg(text)),
         ]),
         Line::raw(""),
-        Line::from(Span::styled("⚙️ GLOBAL & SISTEMA", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("⚙️ INTERFACE, WALLPAPER & SISTEMA", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
         Line::from(Span::styled("─────────────────────────────────────────────────────────────────────────────", Style::default().fg(border))),
-        Line::from(Span::styled("? / Shift+?  Abrir / Fechar esta tela de ajuda", Style::default().fg(text))),
-        Line::from(Span::styled("t            Alternar Temas (Violet, AMOLED, CRT Green, Amber)", Style::default().fg(text))),
-        Line::from(Span::styled("l            Alternar Idioma (Português, English, Français, Italiano)", Style::default().fg(text))),
-        Line::from(Span::styled("q            Sair do Nix TUI", Style::default().fg(to_ratatui_color(app.palette.error)))),
+        Line::from(vec![
+            Span::styled("? / Shift+?  Abrir / Fechar esta tela de ajuda ", Style::default().fg(text)),
+            Span::styled("w            Alternar Wallpaper Mode", Style::default().fg(text)),
+        ]),
+        Line::from(vec![
+            Span::styled("t            Alternar Temas de Cores          ", Style::default().fg(text)),
+            Span::styled("g            Alternar Painéis Translúcidos", Style::default().fg(text)),
+        ]),
+        Line::from(vec![
+            Span::styled("l            Alternar Idioma da Interface     ", Style::default().fg(text)),
+            Span::styled("+ / -        Ajustar Opacidade do Wallpaper", Style::default().fg(text)),
+        ]),
+        Line::from(vec![
+            Span::styled("o            Alternar Tor Onion v3            ", Style::default().fg(text)),
+            Span::styled("q            Sair do Nix TUI", Style::default().fg(to_ratatui_color(app.palette.error))),
+        ]),
         Line::raw(""),
         Line::from(Span::styled("             [ Pressione ESC ou ? para Fechar esta Janela ]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
     ];

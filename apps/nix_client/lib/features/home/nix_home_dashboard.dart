@@ -103,7 +103,9 @@ class NixHomeDashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
                     Text(
                       'NIX // NEXT GENERATION',
@@ -115,7 +117,6 @@ class NixHomeDashboard extends StatelessWidget {
                         letterSpacing: 1.2,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
@@ -350,7 +351,9 @@ class NixHomeDashboard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
                       children: [
                         Text(
                           'ID: $shortId',
@@ -360,7 +363,6 @@ class NixHomeDashboard extends StatelessWidget {
                             fontFamily: 'monospace',
                           ),
                         ),
-                        const SizedBox(width: 8),
                         InkWell(
                           onTap: () {
                             Clipboard.setData(ClipboardData(text: publicId));
@@ -409,8 +411,10 @@ class NixHomeDashboard extends StatelessWidget {
           const SizedBox(height: 12),
           const Divider(height: 1, color: Color(0x22443158)),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               _buildMetric('CHATS', '${state.directMessages.length}'),
               _buildMetric('GROUPS', '${state.spaces.length}'),
@@ -461,8 +465,10 @@ class NixHomeDashboard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'SECTION 8 // CORE WORKSPACES',
@@ -614,29 +620,33 @@ class NixHomeDashboard extends StatelessWidget {
               Icon(icon, size: 16, color: NixColors.textSecondary),
               const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: NixColors.textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: NixColors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: NixColors.textMuted,
-                        fontSize: 9,
-                        fontFamily: 'monospace',
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: NixColors.textMuted,
+                          fontSize: 9,
+                          fontFamily: 'monospace',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -657,10 +667,11 @@ class NixHomeDashboard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
               Icon(Icons.terminal, size: 14, color: NixColors.accentPrimary),
-              const SizedBox(width: 8),
               Text(
                 'SYSTEM ACTIVITY // JOURNAL',
                 style: TextStyle(
@@ -671,7 +682,6 @@ class NixHomeDashboard extends StatelessWidget {
                   letterSpacing: 1.0,
                 ),
               ),
-              const Spacer(),
               Container(
                 width: 8,
                 height: 8,

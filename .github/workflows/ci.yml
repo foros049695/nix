@@ -128,9 +128,33 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update -y || true
+          sudo apt-get install -y libsqlite3-dev
+
       - name: Analyze & Test Client
         working-directory: apps/nix_client
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
+
+  rust-workspace:
+    name: Rust Workspace Check & Test
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo Check Workspace
+        run: cargo check --workspace
+
+      - name: Cargo Test Workspace
+        run: cargo test --workspace

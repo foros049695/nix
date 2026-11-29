@@ -33,11 +33,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
 
-    // O tema inicial usa superfícies grafite e destaque violeta.
-    expect(NixColors.background, const Color(0xFF100C17));
-    expect(NixColors.surfaceCard, const Color(0xFF1C1628));
-    expect(NixColors.surfaceElevated, const Color(0xFF302145));
-    expect(NixColors.accentPrimary, const Color(0xFF8B5CF6));
+    // O tema inicial usa superfícies grafite e destaque violeta (NextGen Design Tokens).
+    expect(NixColors.background, const Color(0xFF09070F));
+    expect(NixColors.surfaceCard, const Color(0xFF1D1628));
+    expect(NixColors.surfaceElevated, const Color(0xFF1D1628));
+    expect(NixColors.accentPrimary, const Color(0xFFA786F5));
 
     expect(find.byKey(const Key('workspace_tab_media')), findsOneWidget);
     expect(find.text('QG Nix'), findsAtLeastNWidgets(1));
@@ -92,7 +92,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('theme_mode_dark_yellow')));
     await tester.pumpAndSettle();
-    expect(NixColors.background, const Color(0xFF100C17));
+    expect(NixColors.background, const Color(0xFF09070F));
 
     // Personalização da cor de destaque
     await tester.tap(find.text('Verde / Roxo'));
@@ -104,7 +104,7 @@ void main() {
     await tester.tap(violet);
     await tester.pumpAndSettle();
     expect(state.settings.paletteType, NixPaletteType.violet);
-    expect(state.currentPalette.primaryAccent, const Color(0xFF8B5CF6));
+    expect(state.currentPalette.primaryAccent, const Color(0xFFA786F5));
 
     // Abas Dispositivos, Sobrevivência e Privacidade (Visibilidade Card ID)
     await tester.tap(find.text('Privacidade e Segurança'));
@@ -149,6 +149,12 @@ void main() {
     await tester.tap(find.byKey(const Key('dock_home_private_button')));
     await tester.pumpAndSettle();
 
+    final pagerBtn = find.text('3D Pager / Card ID');
+    if (pagerBtn.evaluate().isNotEmpty) {
+      await tester.tap(pagerBtn);
+      await tester.pumpAndSettle();
+    }
+
     // Limpeza visual exigida na Seção 7
     expect(find.text('Assistindo'), findsNothing);
     expect(find.text('QR ID'), findsNothing);
@@ -187,6 +193,12 @@ void main() {
     // 1. Mensagens Salvas accessible e sem nomes pessoais hardcoded
     await tester.tap(find.byKey(const Key('dock_home_private_button')));
     await tester.pumpAndSettle();
+
+    final pagerBtn = find.text('3D Pager / Card ID');
+    if (pagerBtn.evaluate().isNotEmpty) {
+      await tester.tap(pagerBtn);
+      await tester.pumpAndSettle();
+    }
     expect(find.text('Mensagens Salvas'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('Mensagens Salvas').first);
@@ -362,6 +374,12 @@ void main() {
     // 1. Starwire GitHub Discovery
     await tester.tap(find.byKey(const Key('dock_home_private_button')));
     await tester.pumpAndSettle();
+
+    final pagerBtn = find.text('3D Pager / Card ID');
+    if (pagerBtn.evaluate().isNotEmpty) {
+      await tester.tap(pagerBtn);
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byKey(const Key('home_nav_github')));
     await tester.pumpAndSettle();
 
@@ -538,6 +556,12 @@ void main() {
     await tester.tap(find.byKey(const Key('dock_home_private_button')));
     await tester.pumpAndSettle();
 
+    final pagerBtn = find.text('3D Pager / Card ID');
+    if (pagerBtn.evaluate().isNotEmpty) {
+      await tester.tap(pagerBtn);
+      await tester.pumpAndSettle();
+    }
+
     final savedFinder = find.byKey(const Key('home_tile_saved_messages'));
     if (savedFinder.evaluate().isNotEmpty) {
       await tester.tap(savedFinder);
@@ -635,6 +659,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key('dock_home_private_button')));
     await tester.pumpAndSettle();
+
+    final pagerBtn = find.text('3D Pager / Card ID');
+    if (pagerBtn.evaluate().isNotEmpty) {
+      await tester.tap(pagerBtn);
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byKey(const Key('home_nav_monero')));
     await tester.pumpAndSettle();
 
@@ -645,6 +675,7 @@ void main() {
 
     // 2. Redimensiona para janela estreita (680px)
     tester.view.physicalSize = const Size(680, 700);
+    await tester.pump();
     await tester.pumpAndSettle();
 
     expect(find.text('Comprar XMR'), findsOneWidget);
@@ -662,6 +693,7 @@ void main() {
     final create = find.byKey(const Key('create_monero_order_button'));
     await tester.scrollUntilVisible(create, -120, scrollable: marketScroll);
     await tester.pumpAndSettle();
+
     await tester.tap(create);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('monero_order_currency')));

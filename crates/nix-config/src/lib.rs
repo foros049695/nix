@@ -6,12 +6,16 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub use paths::NixPaths;
-pub use theme::{ColorRgb, ThemeMode, ThemePalette};
+pub use theme::{ColorRgb, ThemeMode, ThemePalette, WallpaperMode};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NixConfig {
     pub language: String,
     pub theme: ThemeMode,
+    pub wallpaper_mode: WallpaperMode,
+    pub wallpaper_opacity: u8,
+    pub translucent_panels: bool,
+    pub custom_wallpaper_path: Option<String>,
     pub crt_scanlines: bool,
     pub vim_navigation: bool,
     pub mpd_address: String,
@@ -26,6 +30,10 @@ impl Default for NixConfig {
         Self {
             language: "en".into(),
             theme: ThemeMode::Violet,
+            wallpaper_mode: WallpaperMode::CyberGrid,
+            wallpaper_opacity: 24,
+            translucent_panels: true,
+            custom_wallpaper_path: None,
             crt_scanlines: false,
             vim_navigation: true,
             mpd_address: "127.0.0.1:6600".into(),

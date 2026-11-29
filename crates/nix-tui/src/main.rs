@@ -245,9 +245,13 @@ async fn run_app<B: ratatui::backend::Backend>(
                                     KeyCode::Left => app.prev_workspace(),
                                     KeyCode::Right => app.next_workspace(),
 
-                                    // Theme / Language
+                                    // Theme / Language / Wallpaper
                                     KeyCode::Char('t') => app.cycle_theme(),
                                     KeyCode::Char('l') => app.cycle_locale(),
+                                    KeyCode::Char('w') => app.cycle_wallpaper(),
+                                    KeyCode::Char('g') => app.toggle_translucent_panels(),
+                                    KeyCode::Char('+') | KeyCode::Char('=') => app.adjust_wallpaper_opacity(5),
+                                    KeyCode::Char('-') | KeyCode::Char('_') => app.adjust_wallpaper_opacity(-5),
 
                                     // Workspace-specific keys
                                     _ => {
@@ -480,11 +484,22 @@ async fn run_app<B: ratatui::backend::Backend>(
                                             WorkspaceArea::Settings => {
                                                 match key.code {
                                                     KeyCode::Char('o') => {
-                                                        app.embedded_tor.active = !app.embedded_tor.active;
-                                                        app.status_message = Some(format!(
-                                                            "Embedded Tor Onion v3: {}",
-                                                            if app.embedded_tor.active { "ATIVO" } else { "DESATIVADO" }
-                                                        ));
+                                                        app.toggle_embedded_tor();
+                                                    }
+                                                    KeyCode::Char('r') => {
+                                                        app.regenerate_onion_v3();
+                                                    }
+                                                    KeyCode::Char('w') => {
+                                                        app.cycle_wallpaper();
+                                                    }
+                                                    KeyCode::Char('g') => {
+                                                        app.toggle_translucent_panels();
+                                                    }
+                                                    KeyCode::Char('+') | KeyCode::Char('=') => {
+                                                        app.adjust_wallpaper_opacity(5);
+                                                    }
+                                                    KeyCode::Char('-') | KeyCode::Char('_') => {
+                                                        app.adjust_wallpaper_opacity(-5);
                                                     }
                                                     _ => {}
                                                 }

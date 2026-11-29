@@ -19,6 +19,56 @@ impl Default for ThemeMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WallpaperMode {
+    None,
+    MatrixRain,
+    CyberGrid,
+    DeepVoid,
+    CrtScanlines,
+    TranslucentTerminal,
+}
+
+impl Default for WallpaperMode {
+    fn default() -> Self {
+        WallpaperMode::CyberGrid
+    }
+}
+
+impl WallpaperMode {
+    pub const ALL: [WallpaperMode; 6] = [
+        WallpaperMode::None,
+        WallpaperMode::CyberGrid,
+        WallpaperMode::MatrixRain,
+        WallpaperMode::DeepVoid,
+        WallpaperMode::CrtScanlines,
+        WallpaperMode::TranslucentTerminal,
+    ];
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            WallpaperMode::None => "None (Solid Theme)",
+            WallpaperMode::CyberGrid => "Cyber Grid (Retro Synthwave)",
+            WallpaperMode::MatrixRain => "Matrix Rain (Digital Glyphs)",
+            WallpaperMode::DeepVoid => "Deep Void (Starfield Particles)",
+            WallpaperMode::CrtScanlines => "CRT Scanlines (Phosphor Tube)",
+            WallpaperMode::TranslucentTerminal => "Translucent Terminal (Alpha Pass-through)",
+        }
+    }
+
+    pub fn next(&self) -> Self {
+        match self {
+            WallpaperMode::None => WallpaperMode::CyberGrid,
+            WallpaperMode::CyberGrid => WallpaperMode::MatrixRain,
+            WallpaperMode::MatrixRain => WallpaperMode::DeepVoid,
+            WallpaperMode::DeepVoid => WallpaperMode::CrtScanlines,
+            WallpaperMode::CrtScanlines => WallpaperMode::TranslucentTerminal,
+            WallpaperMode::TranslucentTerminal => WallpaperMode::None,
+        }
+    }
+}
+
 /// Color specification in 24-bit RGB
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColorRgb {
