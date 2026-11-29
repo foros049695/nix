@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/nix-core",
+    "crates/nix-config",
+    "crates/nix-i18n",
+    "crates/nix-tui",
+    "crates/nix-media",
+    "crates/nix-providers",
+    "crates/nix-library",
+    "crates/nix-downloads",
+]
+
+[workspace.package]
+version = "2.6.150"
+edition = "2021"
+authors = ["foros049695 <foros049695@users.noreply.github.com>"]
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+tokio = { version = "1.38", features = ["full"] }
+ratatui = "0.28"
+crossterm = { version = "0.28", features = ["event-stream"] }
+directories = "5.0"
+chrono = { version = "0.4", features = ["serde"] }

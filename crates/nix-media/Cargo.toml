@@ -1,0 +1,13 @@
+[package]
+name = "nix-media"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+nix-core = { path = "../nix-core" }
+nix-providers = { path = "../nix-providers" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
