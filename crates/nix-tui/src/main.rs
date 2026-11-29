@@ -274,81 +274,82 @@ async fn run_app<B: ratatui::backend::Backend>(
                                 continue;
                             }
 
-                            // If Attach modal is open
-                            if app.show_attach_modal {
+                            // If Book Reader is active
+                            if app.is_reading_book {
                                 match key.code {
                                     KeyCode::Esc | KeyCode::Char('q') => {
-                                        app.show_attach_modal = false;
+                                        app.close_book_reader();
                                     }
-                                    KeyCode::Char('1') => {
-                                        app.add_chat_attachment("documento_assinado.pdf");
-                                        app.show_attach_modal = false;
+                                    KeyCode::Down | KeyCode::Char('j') | KeyCode::PageDown | KeyCode::Char(' ') => {
+                                        app.scroll_reader_down();
                                     }
-                                    KeyCode::Char('2') => {
-                                        app.add_chat_attachment("foto_criptografada.png");
-                                        app.show_attach_modal = false;
-                                    }
-                                    KeyCode::Char('3') => {
-                                        app.add_chat_attachment("audio_gravacao.opus");
-                                        app.show_attach_modal = false;
-                                    }
-                                    KeyCode::Char('4') => {
-                                        app.add_chat_attachment("chave_soberana.pub");
-                                        app.show_attach_modal = false;
-                                    }
-                                    KeyCode::Char('5') => {
-                                        app.add_chat_attachment("pacote_verificado.tar.zst");
-                                        app.show_attach_modal = false;
-                                    }
-                                    KeyCode::Enter => {
-                                        let items = [
-                                            "documento_assinado.pdf",
-                                            "foto_criptografada.png",
-                                            "audio_gravacao.opus",
-                                            "chave_soberana.pub",
-                                            "pacote_verificado.tar.zst",
-                                        ];
-                                        let selected = items.get(app.selected_attach_idx).unwrap_or(&"documento_assinado.pdf");
-                                        app.add_chat_attachment(selected);
-                                        app.show_attach_modal = false;
-                                    }
-                                    KeyCode::Down | KeyCode::Char('j') => {
-                                        app.selected_attach_idx = (app.selected_attach_idx + 1) % 5;
-                                    }
-                                    KeyCode::Up | KeyCode::Char('k') => {
-                                        app.selected_attach_idx = if app.selected_attach_idx == 0 { 4 } else { app.selected_attach_idx - 1 };
+                                    KeyCode::Up | KeyCode::Char('k') | KeyCode::PageUp => {
+                                        app.scroll_reader_up();
                                     }
                                     _ => {}
                                 }
                                 continue;
                             }
 
-                            // If Emoji modal is open
+                            // If Attach modal is open (real file system browser)
+                            if app.show_attach_modal {
+                                match key.code {
+                                    KeyCode::Esc | KeyCode::Char('q') => {
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Down | KeyCode::Char('j') => {
+                                        if !app.attach_entries.is_empty() {
+                                            app.attach_selected_idx = (app.attach_selected_idx + 1) % app.attach_entries.len();
+                                        }
+                                    }
+                                    KeyCode::Up | KeyCode::Char('k') => {
+                                        if !app.attach_entries.is_empty() {
+                                            app.attach_selected_idx = if app.attach_selected_idx == 0 {
+                                                app.attach_entries.len() - 1
+                                            } else {
+                                                app.attach_selected_idx - 1
+                                            };
+                                        }
+                                    }
+                                    KeyCode::Enter => {
+                                        if let Some(path) = app.attach_navigate_or_select() {
+                                            app.add_chat_attachment(&path);
+                                            app.show_attach_modal = false;
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
+                            // If Emoji modal is open (real emoji grid)
                             if app.show_emoji_modal {
                                 match key.code {
                                     KeyCode::Esc | KeyCode::Char('q') => {
                                         app.show_emoji_modal = false;
                                     }
-                                    KeyCode::Char('1') => { app.insert_chat_emoji(" 🔒 "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('2') => { app.insert_chat_emoji(" ⚡ "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('3') => { app.insert_chat_emoji(" 👍 "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('4') => { app.insert_chat_emoji(" 🛡️ "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('5') => { app.insert_chat_emoji(" 🚀 "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('6') => { app.insert_chat_emoji(" 🖤 "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('7') => { app.insert_chat_emoji(" 💬 "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('8') => { app.insert_chat_emoji(" 🔑 "); app.show_emoji_modal = false; }
-                                    KeyCode::Char('9') => { app.insert_chat_emoji(" 🌐 "); app.show_emoji_modal = false; }
+                                    KeyCode::Right | KeyCode::Char('l') => {
+                                        app.selected_emoji_idx = (app.selected_emoji_idx + 1) % app.emoji_list.len();
+                                    }
+                                    KeyCode::Left | KeyCode::Char('h') => {
+                                        app.selected_emoji_idx = if app.selected_emoji_idx == 0 {
+                                            app.emoji_list.len() - 1
+                                        } else {
+                                            app.selected_emoji_idx - 1
+                                        };
+                                    }
+                                    KeyCode::Down | KeyCode::Char('j') => {
+                                        app.selected_emoji_idx = (app.selected_emoji_idx + 5) % app.emoji_list.len();
+                                    }
+                                    KeyCode::Up | KeyCode::Char('k') => {
+                                        app.selected_emoji_idx = (app.selected_emoji_idx + app.emoji_list.len() - 5) % app.emoji_list.len();
+                                    }
                                     KeyCode::Enter => {
-                                        let emojis = [" 🔒 ", " ⚡ ", " 👍 ", " 🛡️ ", " 🚀 ", " 🖤 ", " 💬 ", " 🔑 ", " 🌐 "];
-                                        let selected = emojis.get(app.selected_emoji_idx).unwrap_or(&" 🔒 ");
-                                        app.insert_chat_emoji(selected);
+                                        if let Some(emoji) = app.emoji_list.get(app.selected_emoji_idx) {
+                                            let em = format!(" {} ", emoji);
+                                            app.insert_chat_emoji(&em);
+                                        }
                                         app.show_emoji_modal = false;
-                                    }
-                                    KeyCode::Down | KeyCode::Right | KeyCode::Char('j') => {
-                                        app.selected_emoji_idx = (app.selected_emoji_idx + 1) % 9;
-                                    }
-                                    KeyCode::Up | KeyCode::Left | KeyCode::Char('k') => {
-                                        app.selected_emoji_idx = if app.selected_emoji_idx == 0 { 8 } else { app.selected_emoji_idx - 1 };
                                     }
                                     _ => {}
                                 }
@@ -553,11 +554,7 @@ async fn run_app<B: ratatui::backend::Backend>(
                                                         app.active_modal_field = 0;
                                                     }
                                                     KeyCode::Char('o') | KeyCode::Enter => {
-                                                        let visible = app.visible_books();
-                                                        if let Some(idx) = visible.get(app.selected_book_idx) {
-                                                            let b = &app.library_books[*idx];
-                                                            app.status_message = Some(format!("Abrindo leitor para '{}'...", b.title));
-                                                        }
+                                                        app.open_book_reader();
                                                     }
                                                     KeyCode::Down | KeyCode::Char('j') => {
                                                         let visible = app.visible_books();

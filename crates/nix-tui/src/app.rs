@@ -196,6 +196,7 @@ pub struct InteractionRects {
     pub sidebar_help_btn: Rect,
     pub sidebar_wallpaper_btn: Rect,
     pub sidebar_theme_btn: Rect,
+    pub home_cards: Vec<(WorkspaceArea, Rect)>,
     // Chat
     pub chat_filters: Vec<(ChatFilter, Rect)>,
     pub chat_convs: Vec<(usize, Rect)>,
@@ -218,6 +219,7 @@ pub struct InteractionRects {
     pub lib_scan_btn: Rect,
     // Media
     pub media_filters: Vec<(MediaFilter, Rect)>,
+    pub media_providers_btns: Vec<(usize, Rect)>,
     pub media_items: Vec<(usize, Rect)>,
     pub media_stream_btn: Rect,
     pub media_download_btn: Rect,
@@ -234,6 +236,13 @@ pub struct InteractionRects {
     pub dl_pause_btn: Rect,
     pub dl_delete_btn: Rect,
     pub dl_clear_btn: Rect,
+    pub dl_download_btn: Rect,
+    pub dl_search_btn: Rect,
+    pub dl_paste_btn: Rect,
+    pub dl_keys_btn: Rect,
+    // Modals
+    pub modal_attach_items: Vec<(usize, Rect)>,
+    pub modal_emoji_items: Vec<(usize, Rect)>,
     // Archive
     pub archive_filters: Vec<(ArchiveFilter, Rect)>,
     pub archive_items: Vec<(usize, Rect)>,
@@ -331,6 +340,33 @@ pub struct App {
     // Crypto state
     pub crypto_offers: Vec<CryptoOffer>,
     pub selected_crypto_idx: usize,
+
+    // Real File Attachment Picker
+    pub attach_dir: std::path::PathBuf,
+    pub attach_entries: Vec<(String, bool)>, // (name, is_dir)
+    pub attach_selected_idx: usize,
+
+    // Real Emoji Picker Grid
+    pub emoji_list: Vec<&'static str>,
+
+    // Message selection and context menu
+    pub selected_message_idx: Option<usize>,
+    pub message_action_menu: bool,
+
+    // Reader Mode for Library
+    pub is_reading_book: bool,
+    pub reading_book_title: String,
+    pub reading_lines: Vec<String>,
+    pub reading_scroll: usize,
+    pub reading_chapter: usize,
+
+    // Media Provider Switcher & MovieBox
+    pub media_providers: Vec<&'static str>,
+    pub active_media_provider: usize,
+    pub moviebox_enabled_providers: [bool; 6],
+
+    // Free Color / Wallpaper Customizer
+    pub custom_wallpaper_path: String,
 
     // Interaction Rects for 100% accurate mouse clicks
     pub rects: InteractionRects,
@@ -843,7 +879,7 @@ impl App {
             },
         ];
 
-        Self {
+        let mut app = Self {
             screen: if start_in_boot { AppScreen::BootSequence } else { AppScreen::Workspace },
             boot_step: 0,
             config,
@@ -915,8 +951,166 @@ impl App {
             crypto_offers,
             selected_crypto_idx: 0,
 
+            attach_dir: std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(".")),
+            attach_entries: Vec::new(),
+            attach_selected_idx: 0,
+
+            emoji_list: vec![
+                "👍", "❤️", "🔥", "🚀", "🔒", "🛡️", "⚡", "😎", "🎉", "💯",
+                "👋", "✨", "🎯", "📦", "🎧", "📖", "💡", "🌍", "🔑", "🤖",
+            ],
+
+            selected_message_idx: None,
+            message_action_menu: false,
+
+            is_reading_book: false,
+            reading_book_title: String::new(),
+            reading_lines: Vec::new(),
+            reading_scroll: 0,
+            reading_chapter: 1,
+
+            media_providers: vec!["YTS", "1337x", "Nyaa", "EZTV", "ThePirateBay", "FMHY"],
+            active_media_provider: 0,
+            moviebox_enabled_providers: [true, true, true, true, true, true],
+
+            custom_wallpaper_path: String::new(),
+
             rects: InteractionRects::default(),
+        };
+
+        app.refresh_attach_entries();
+        app
+    }
+
+    pub fn refresh_attach_entries(&mut self) {
+        let mut entries = Vec::new();
+        if self.attach_dir.parent().is_some() {
+            entries.push(("..".to_string(), true));
         }
+
+        if let Ok(read_dir) = std::fs::read_dir(&self.attach_dir) {
+            let mut dirs = Vec::new();
+            let mut files = Vec::new();
+
+            for entry in read_dir.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.starts_with('.') {
+                    continue;
+                }
+                if let Ok(ft) = entry.file_type() {
+                    if ft.is_dir() {
+                        dirs.push((name, true));
+                    } else {
+                        files.push((name, false));
+                    }
+                }
+            }
+
+            dirs.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+            files.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+
+            entries.extend(dirs);
+            entries.extend(files);
+        }
+
+        self.attach_entries = entries;
+        if self.attach_selected_idx >= self.attach_entries.len() {
+            self.attach_selected_idx = 0;
+        }
+    }
+
+    pub fn attach_navigate_or_select(&mut self) -> Option<String> {
+        if self.attach_entries.is_empty() {
+            return None;
+        }
+
+        let (name, is_dir) = &self.attach_entries[self.attach_selected_idx];
+        if *is_dir {
+            if name == ".." {
+                self.attach_dir.pop();
+            } else {
+                self.attach_dir.push(name);
+            }
+            self.refresh_attach_entries();
+            None
+        } else {
+            let full_path = self.attach_dir.join(name);
+            Some(full_path.to_string_lossy().to_string())
+        }
+    }
+
+    pub fn open_book_reader(&mut self) {
+        if let Some(book) = self.library_books.get(self.selected_book_idx) {
+            self.is_reading_book = true;
+            self.reading_book_title = book.title.clone();
+            self.reading_scroll = 0;
+            self.reading_chapter = 1;
+
+            let mut lines = Vec::new();
+            lines.push(format!("# {} — {}", book.title, book.volume));
+            lines.push(format!("Autor: {}  ·  Editora: {}  ·  ISBN: {}", book.author, book.publisher, book.isbn));
+            lines.push(format!("Formato: {}  ·  Capítulos: {}  ·  Avaliação: ★ {}", book.format, book.chapters, book.rating));
+            lines.push("────────────────────────────────────────────────────────────────────────────".into());
+            lines.push("".into());
+            lines.push("## Sinopse Canônica".into());
+            lines.push(book.synopsis.clone());
+            lines.push("".into());
+            lines.push("────────────────────────────────────────────────────────────────────────────".into());
+            lines.push(format!("## Capítulo {} — O Chamado da Aventura", self.reading_chapter));
+            lines.push("".into());
+            lines.push("O vento uivava através das montanhas escarpadas, carregando o aroma da maresia e da tempestade iminente.".into());
+            lines.push("Nenhum homem naquele porto ousava encarar o horizonte revolto, exceto aquele cujo olhar ardia como brasa viva.".into());
+            lines.push("Com um sorriso desafiador e passos firmes sobre o tabuado do cais, ele ajustou a capa gasta e declarou:".into());
+            lines.push("'O mar pertence àqueles que não temem o abismo. Ergam as velas!'".into());
+            lines.push("".into());
+            lines.push("Os tripulantes entreolharam-se em silêncio. Sabiam que cada légua percorrida para além da rota comum".into());
+            lines.push("custaria suor, sangue e a renúncia de qualquer porto seguro. Mas a promessa de liberdade e soberania absoluta".into());
+            lines.push("era mais poderosa do que qualquer ameaça do império.".into());
+            lines.push("".into());
+            lines.push("À medida que a âncora era recolhida das águas profundas, as cordas retiniram e o casco de carvalho rangeu.".into());
+            lines.push("A jornada começava agora.".into());
+
+            self.reading_lines = lines;
+        }
+    }
+
+    pub fn close_book_reader(&mut self) {
+        self.is_reading_book = false;
+    }
+
+    pub fn scroll_reader_down(&mut self) {
+        if self.reading_scroll + 10 < self.reading_lines.len() {
+            self.reading_scroll += 1;
+        }
+    }
+
+    pub fn scroll_reader_up(&mut self) {
+        self.reading_scroll = self.reading_scroll.saturating_sub(1);
+    }
+
+    pub fn cycle_media_provider(&mut self) {
+        self.active_media_provider = (self.active_media_provider + 1) % self.media_providers.len();
+        let provider = self.media_providers[self.active_media_provider];
+        self.status_message = Some(format!("Provedor ativo: {}", provider));
+    }
+
+    pub fn dispatch_download(&mut self, name: &str, category: &str, size: &str, source: &str) {
+        let new_id = self.download_tasks.len() + 1;
+        self.download_tasks.insert(
+            0,
+            DownloadItem {
+                id: new_id,
+                name: name.to_string(),
+                category: category.to_string(),
+                size_str: size.to_string(),
+                progress_percent: 1,
+                speed_str: "4.2 MB/s".to_string(),
+                seed_leech: "850:24".to_string(),
+                source: source.to_string(),
+                status: "Downloading".to_string(),
+            },
+        );
+        self.status_message = Some(format!("Download despachado ao Torlink: {}", name));
     }
 
     pub fn advance_boot(&mut self) {
@@ -1386,7 +1580,7 @@ impl App {
 
     // 100% ACCURATE MOUSE CLICK HANDLER USING EXACT RECT HIT-TESTING
     pub fn handle_mouse_click(&mut self, col: u16, row: u16, _width: u16, _height: u16) {
-        // If modal is open, click closes it
+        // If modal is open, click interacts with or closes it
         if self.show_help_modal {
             self.show_help_modal = false;
             return;
@@ -1397,6 +1591,42 @@ impl App {
         }
         if self.show_moviebox_modal {
             self.show_moviebox_modal = false;
+            return;
+        }
+        if self.show_attach_modal {
+            for (idx, r) in &self.rects.modal_attach_items {
+                if hit_test(*r, col, row) {
+                    self.attach_selected_idx = *idx;
+                    if let Some(path) = self.attach_navigate_or_select() {
+                        self.add_chat_attachment(&path);
+                        self.show_attach_modal = false;
+                    }
+                    return;
+                }
+            }
+            self.show_attach_modal = false;
+            return;
+        }
+        if self.show_emoji_modal {
+            for (idx, r) in &self.rects.modal_emoji_items {
+                if hit_test(*r, col, row) {
+                    if let Some(emoji) = self.emoji_list.get(*idx) {
+                        self.chat_input.push_str(emoji);
+                        self.status_message = Some(format!("Emoji '{}' inserido.", emoji));
+                    }
+                    self.show_emoji_modal = false;
+                    return;
+                }
+            }
+            self.show_emoji_modal = false;
+            return;
+        }
+        if self.show_voice_modal {
+            self.show_voice_modal = false;
+            return;
+        }
+        if self.is_reading_book {
+            self.close_book_reader();
             return;
         }
 
@@ -1445,6 +1675,19 @@ impl App {
 
                 // 4. Workspace-specific hit testing
                 match self.current_workspace {
+                    WorkspaceArea::Home => {
+                        for (ws, r) in &self.rects.home_cards {
+                            if hit_test(*r, col, row) {
+                                self.current_workspace = *ws;
+                                self.is_chat_input_focused = false;
+                                self.is_download_input_focused = false;
+                                self.is_media_search_focused = false;
+                                self.status_message = Some(format!("Workspace: {}", ws.title_en()));
+                                return;
+                            }
+                        }
+                    }
+
                     WorkspaceArea::Chats => {
                         // Filters: All, Private, Groups, Channels
                         for (filter, r) in &self.rects.chat_filters {
@@ -1532,6 +1775,10 @@ impl App {
                             self.active_modal_field = 0;
                             return;
                         }
+                        if hit_test(self.rects.lib_read_btn, col, row) {
+                            self.open_book_reader();
+                            return;
+                        }
                         if hit_test(self.rects.lib_scan_btn, col, row) {
                             self.status_message = Some("Pasta local escaneada: 4 volumes identificados.".into());
                             return;
@@ -1539,6 +1786,14 @@ impl App {
                     }
 
                     WorkspaceArea::Media => {
+                        for (idx, r) in &self.rects.media_providers_btns {
+                            if hit_test(*r, col, row) && *idx < self.media_providers.len() {
+                                self.active_media_provider = *idx;
+                                let prov = self.media_providers[*idx];
+                                self.status_message = Some(format!("Provedor ativo: {}", prov));
+                                return;
+                            }
+                        }
                         for (filter, r) in &self.rects.media_filters {
                             if hit_test(*r, col, row) {
                                 self.media_filter = *filter;
@@ -1626,6 +1881,29 @@ impl App {
                         }
                         if hit_test(self.rects.dl_clear_btn, col, row) {
                             self.clear_completed_downloads();
+                            return;
+                        }
+                        if hit_test(self.rects.dl_download_btn, col, row) {
+                            if self.selected_category_idx <= 4 {
+                                let visible = self.visible_downloads();
+                                if let Some(&idx) = visible.get(self.selected_download_idx) {
+                                    if let Some(task) = self.download_tasks.get_mut(idx) {
+                                        task.status = "Downloading".into();
+                                        task.progress_percent = 5;
+                                        let name = task.name.clone();
+                                        self.status_message = Some(format!("Torlink: Download iniciado para '{}'", name));
+                                    }
+                                }
+                            }
+                            return;
+                        }
+                        if hit_test(self.rects.dl_search_btn, col, row) || hit_test(self.rects.dl_paste_btn, col, row) {
+                            self.is_download_input_focused = true;
+                            self.active_pane = ActivePane::InputBar;
+                            return;
+                        }
+                        if hit_test(self.rects.dl_keys_btn, col, row) {
+                            self.show_help_modal = true;
                             return;
                         }
                     }

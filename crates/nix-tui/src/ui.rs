@@ -16,6 +16,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     // Clear rect hit testing coordinates for this frame
     app.rects.tabs.clear();
     app.rects.sidebar.clear();
+    app.rects.home_cards.clear();
     app.rects.sidebar_help_btn = Rect::default();
     app.rects.sidebar_wallpaper_btn = Rect::default();
     app.rects.sidebar_theme_btn = Rect::default();
@@ -27,9 +28,16 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     app.rects.lib_filters.clear();
     app.rects.lib_items.clear();
     app.rects.media_filters.clear();
+    app.rects.media_providers_btns.clear();
     app.rects.media_items.clear();
     app.rects.dl_categories.clear();
     app.rects.dl_items.clear();
+    app.rects.dl_download_btn = Rect::default();
+    app.rects.dl_search_btn = Rect::default();
+    app.rects.dl_paste_btn = Rect::default();
+    app.rects.dl_keys_btn = Rect::default();
+    app.rects.modal_attach_items.clear();
+    app.rects.modal_emoji_items.clear();
     app.rects.archive_filters.clear();
     app.rects.archive_items.clear();
     app.rects.settings_theme_btn = Rect::default();
@@ -300,6 +308,13 @@ fn render_workspace(app: &mut App, frame: &mut Frame) {
         ])
         .split(body_chunks[0]);
 
+    let bg_color = to_ratatui_color(app.palette.background);
+
+    // Prevent matrix rain bleeding into sidebar and main stage!
+    frame.render_widget(Clear, sidebar_chunks[0]);
+    frame.render_widget(Clear, sidebar_chunks[1]);
+    frame.render_widget(Clear, body_chunks[1]);
+
     // Workspaces List: Exact titles (e.g. "01 Home", "02 Chats"), NO repeated numbers!
     let sidebar_items: Vec<ListItem> = WorkspaceArea::ALL.iter().enumerate().map(|(idx, area)| {
         let is_selected = *area == app.current_workspace;
@@ -320,6 +335,7 @@ fn render_workspace(app: &mut App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(if app.active_pane == ActivePane::WorkspacesList { primary } else { border }))
+        .style(Style::default().bg(bg_color))
         .title(" WORKSPACES (1-0) ")
         .title_style(Style::default().fg(primary).add_modifier(Modifier::BOLD));
     frame.render_widget(List::new(sidebar_items).block(sidebar_block), sidebar_chunks[0]);
@@ -365,6 +381,7 @@ fn render_workspace(app: &mut App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(border))
+        .style(Style::default().bg(bg_color))
         .title(" AÇÕES RÁPIDAS ");
     frame.render_widget(Paragraph::new(actions_lines).block(actions_block), sidebar_chunks[1]);
 
@@ -381,12 +398,12 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
     let success = to_ratatui_color(app.palette.success);
     let warning = to_ratatui_color(app.palette.warning);
 
-    let stage_title = format!(" {} - {} ", app.current_workspace.code(), app.current_workspace.title_en());
-    let stage_block = Block::default()
+    let _stage_title = format!(" {} - {} ", app.current_workspace.code(), app.current_workspace.title_en());
+    let _stage_block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(border))
-        .title(stage_title)
+        .title(_stage_title)
         .title_style(Style::default().fg(primary).add_modifier(Modifier::BOLD));
 
     match app.current_workspace {
@@ -394,88 +411,177 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
         // 01 HOME (Matching User References & Boot)
         // ==========================================
         WorkspaceArea::Home => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+            let surface_color = to_ratatui_color(app.palette.panel);
+
+            let home_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(format!(" {} - {} ", app.current_workspace.code(), app.current_workspace.title_en()))
+                .title_style(Style::default().fg(primary).add_modifier(Modifier::BOLD));
+            frame.render_widget(home_block, area);
+
             let inner_chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .margin(1)
                 .constraints([
-                    Constraint::Length(7), // Pixel Art NIX Banner
-                    Constraint::Length(5), // System Telemetry Cards
-                    Constraint::Min(6),    // Node Activity Journal
+                    Constraint::Length(8),  // Pixel Art NIX Banner + Subtitle
+                    Constraint::Length(12), // 2x3 Grid of 6 OPEN WORKSPACE cards
+                    Constraint::Length(4),  // LOCAL SESSION box
+                    Constraint::Min(4),     // Node Activity Journal
                 ])
                 .split(area);
 
-            // Large glowing pixel art NIX logo
-            let banner = vec![
+            // 1. Centered Pixel Art NIX Banner
+            let logo_lines = vec![
                 Line::from(vec![
-                    Span::styled("   ███╗   ██╗██╗██╗  ██╗", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                    Span::styled("    NIX ECOSYSTEM // NEXT GENERATION", Style::default().fg(text).add_modifier(Modifier::BOLD)),
+                    Span::styled("   ███╗   ██╗██╗██╗  ██╗   ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("N I X  P R O J E C T  //  N E X T  G E N E R A T I O N", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
                 ]),
                 Line::from(vec![
-                    Span::styled("   ████╗  ██║██║╚██╗██╔╝", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                    Span::styled("    Sovereign node 1 · Admin: SovereignUser", Style::default().fg(muted)),
+                    Span::styled("   ████╗  ██║██║╚██╗██╔╝   ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("Communication. Knowledge. Media. No server account required for core use.", Style::default().fg(text)),
                 ]),
                 Line::from(vec![
-                    Span::styled("   ██╔██╗ ██║██║ ╚███╔╝ ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
-                    Span::styled("    Embedded Tor v3: ", Style::default().fg(muted)),
+                    Span::styled("   ██╔██╗ ██║██║ ╚███╔╝    ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+                    Span::styled("Sovereign Node · Embedded Tor v3: ", Style::default().fg(muted)),
                     Span::styled(&app.embedded_tor.onion_address, Style::default().fg(success).add_modifier(Modifier::BOLD)),
                 ]),
                 Line::from(vec![
-                    Span::styled("   ██║╚██╗██║██║ ██╔██╗ ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
-                    Span::styled("    Zero accounts · Zero mandatory cloud · 100% Rust architecture", Style::default().fg(muted)),
+                    Span::styled("   ██║╚██╗██║██║ ██╔██╗    ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+                    Span::styled("Double Ratchet E2EE · SQLCipher Vault · Zero Telemetry · 100% Rust", Style::default().fg(muted)),
                 ]),
                 Line::from(vec![
-                    Span::styled("   ██║ ╚████║██║██╔╝ ██╗", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
-                    Span::styled("    Keyboard & Mouse First · Double Ratchet E2EE · Torlink · STRM", Style::default().fg(muted)),
+                    Span::styled("   ██║ ╚████║██║██╔╝ ██╗   ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+                    Span::styled("Clique em qualquer workspace abaixo ou use as teclas de 1 a 0 para navegar.", Style::default().fg(muted)),
                 ]),
                 Line::from(Span::styled("   ╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝", Style::default().fg(muted))),
             ];
-            frame.render_widget(Paragraph::new(banner).block(stage_block), area);
+            frame.render_widget(Paragraph::new(logo_lines), inner_chunks[0]);
 
-            // System Telemetry Cards
-            let ram_percent = if app.sys_stats.total_ram_mb > 0 {
-                ((app.sys_stats.total_ram_mb - app.sys_stats.avail_ram_mb) * 100 / app.sys_stats.total_ram_mb) as u8
-            } else {
-                50
-            };
-            let ram_bar = format!("[{:■<12}] {}%", "■".repeat((ram_percent / 8) as usize), ram_percent);
+            // 2. 2x3 Grid of 6 Action Cards (Matching media_1795932865701_0ca9ada9.png)
+            let grid_rows = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(4),
+                    Constraint::Length(4),
+                    Constraint::Length(4),
+                ])
+                .split(inner_chunks[1]);
 
-            let specs = vec![
-                Line::from(vec![
-                    Span::styled("Hardware & OS: ", Style::default().fg(muted)),
-                    Span::styled(format!("Devuan GNU/Linux (Kernel {}) · RAM: {} MB ({} MB disp) ", app.sys_stats.kernel_release, app.sys_stats.total_ram_mb, app.sys_stats.avail_ram_mb), Style::default().fg(text)),
-                    Span::styled(ram_bar, Style::default().fg(primary_focus)),
-                ]),
-                Line::from(vec![
-                    Span::styled("Segurança: ", Style::default().fg(muted)),
-                    Span::styled("[ED25519/KYBER-1024] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
-                    Span::styled("[SQLCIPHER/ARGON2ID] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
-                    Span::styled("[EMBEDDED TOR ONION V3] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
-                    Span::styled("[TELEMETRIA: 0 PACKETS]", Style::default().fg(success)),
-                ]),
+            let cards_def = [
+                // Row 1
+                (
+                    WorkspaceArea::Chats,
+                    "> Chats",
+                    "E2EE messaging, Tor Onion routing, direct P2P",
+                    WorkspaceArea::Library,
+                    "> Library",
+                    "CBZ reader, EPUB, local vault and knowledge base",
+                ),
+                // Row 2
+                (
+                    WorkspaceArea::Media,
+                    "> Media",
+                    "Decentralized streams, MovieBox integration, MPD",
+                    WorkspaceArea::Downloads,
+                    "> Downloads",
+                    "Torlink BitTorrent client, magnet parser, seed queue",
+                ),
+                // Row 3
+                (
+                    WorkspaceArea::Archive,
+                    "> Archive",
+                    "Encrypted file vault, off-grid synchronization",
+                    WorkspaceArea::Settings,
+                    "> Settings",
+                    "Security parameters, onion keys, themes, hardware",
+                ),
             ];
-            let specs_block = Block::default()
+
+            for (row_idx, (w1, title1, desc1, w2, title2, desc2)) in cards_def.iter().enumerate() {
+                let cols = Layout::default()
+                    .direction(Direction::Horizontal)
+                    .constraints([
+                        Constraint::Percentage(50),
+                        Constraint::Percentage(50),
+                    ])
+                    .split(grid_rows[row_idx]);
+
+                // Card 1
+                app.rects.home_cards.push((*w1, cols[0]));
+                let card1_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(primary))
+                    .style(Style::default().bg(surface_color))
+                    .title(format!(" [ {} ] ", title1))
+                    .title_style(Style::default().fg(primary_focus).add_modifier(Modifier::BOLD));
+                let card1_p = Paragraph::new(vec![
+                    Line::raw(""),
+                    Line::from(Span::styled(format!("  {}", desc1), Style::default().fg(text))),
+                ]).block(card1_block);
+                frame.render_widget(card1_p, cols[0]);
+
+                // Card 2
+                app.rects.home_cards.push((*w2, cols[1]));
+                let card2_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(primary))
+                    .style(Style::default().bg(surface_color))
+                    .title(format!(" [ {} ] ", title2))
+                    .title_style(Style::default().fg(primary_focus).add_modifier(Modifier::BOLD));
+                let card2_p = Paragraph::new(vec![
+                    Line::raw(""),
+                    Line::from(Span::styled(format!("  {}", desc2), Style::default().fg(text))),
+                ]).block(card2_block);
+                frame.render_widget(card2_p, cols[1]);
+            }
+
+            // 3. LOCAL SESSION Box
+            let session_block = Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
-                .border_style(Style::default().fg(border))
-                .title(" Telemetria do Sistema ");
-            frame.render_widget(Paragraph::new(specs).block(specs_block), inner_chunks[1]);
+                .border_style(Style::default().fg(success))
+                .style(Style::default().bg(surface_color))
+                .title(" LOCAL SESSION ")
+                .title_style(Style::default().fg(success).add_modifier(Modifier::BOLD));
+            let session_text = vec![
+                Line::from(vec![
+                    Span::styled("  Status: ", Style::default().fg(muted)),
+                    Span::styled("Cryptographic fail-closed guarantees active. Local Tor Onion v3 routing enabled. Zero external telemetry.", Style::default().fg(text).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::from(vec![
+                    Span::styled("  Identity: ", Style::default().fg(muted)),
+                    Span::styled(format!("{} (ED25519) · Trust Level: VERIFIED (Level 3) · RAM: {} MB disp", app.local_identity.public_id, app.sys_stats.avail_ram_mb), Style::default().fg(muted)),
+                ]),
+            ];
+            frame.render_widget(Paragraph::new(session_text).block(session_block), inner_chunks[2]);
 
-            // Node Journal
+            // 4. Node Journal
             let log_items: Vec<ListItem> = app.logs.iter().map(|l| {
-                ListItem::new(Line::from(Span::styled(l, Style::default().fg(muted))))
+                ListItem::new(Line::from(Span::styled(format!("  {}", l), Style::default().fg(muted))))
             }).collect();
             let log_block = Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" Registro de Eventos do Nó ");
-            frame.render_widget(List::new(log_items).block(log_block), inner_chunks[2]);
+            frame.render_widget(List::new(log_items).block(log_block), inner_chunks[3]);
         }
 
         // ==========================================
         // 02 CHATS (Telegram Style with Avatars & Speech Bubbles)
         // ==========================================
         WorkspaceArea::Chats => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let show_info = area.width >= 105;
             let chat_chunks = if show_info {
                 Layout::default()
@@ -534,7 +640,8 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
             let filter_block = Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
-                .border_style(Style::default().fg(border));
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color));
             frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(filter_block), left_chunks[0]);
 
             // Conversations list
@@ -573,6 +680,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" Conversas (Clique / j/k) ");
             frame.render_widget(List::new(conv_items).block(conv_block), left_chunks[1]);
 
@@ -604,17 +712,17 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                         };
 
                         msg_lines.push(Line::from(vec![
-                            Span::styled(format!("{:>48} ", time_str), Style::default().fg(muted)),
-                            Span::styled(format!("╭─ {} ─╮ ", m.sender), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                            Span::styled(format!("{} ", m.avatar), Style::default().fg(text)),
+                            Span::styled(format!("{:>48} ", time_str), Style::default().fg(muted).bg(bg_color)),
+                            Span::styled(format!("╭─ {} ─╮ ", m.sender), Style::default().fg(primary_focus).bg(bg_color).add_modifier(Modifier::BOLD)),
+                            Span::styled(format!("{} ", m.avatar), Style::default().fg(text).bg(bg_color)),
                         ]));
                         msg_lines.push(Line::from(vec![
-                            Span::styled(" ".repeat(46), Style::default().fg(text)),
-                            Span::styled(format!("│ {} │", bubble_text), Style::default().fg(text).bg(to_ratatui_color(app.palette.elevated))),
+                            Span::styled(" ".repeat(46), Style::default().bg(bg_color)),
+                            Span::styled(format!("│ {} ✓✓ │", bubble_text), Style::default().fg(text).bg(to_ratatui_color(app.palette.elevated))),
                         ]));
                         msg_lines.push(Line::from(vec![
-                            Span::styled(" ".repeat(46), Style::default().fg(text)),
-                            Span::styled("╰────────────────────────────────────╯", Style::default().fg(primary_focus)),
+                            Span::styled(" ".repeat(46), Style::default().bg(bg_color)),
+                            Span::styled("╰────────────────────────────────────╯", Style::default().fg(primary_focus).bg(bg_color)),
                         ]));
                         msg_lines.push(Line::raw(""));
                     } else {
@@ -629,17 +737,17 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                         };
 
                         msg_lines.push(Line::from(vec![
-                            Span::styled(format!("{} ", m.avatar), Style::default().fg(text)),
-                            Span::styled(format!("╭─ {} ─╮ ", m.sender), Style::default().fg(success).add_modifier(Modifier::BOLD)),
-                            Span::styled(time_str, Style::default().fg(muted)),
+                            Span::styled(format!("{} ", m.avatar), Style::default().fg(text).bg(bg_color)),
+                            Span::styled(format!("╭─ {} ─╮ ", m.sender), Style::default().fg(success).bg(bg_color).add_modifier(Modifier::BOLD)),
+                            Span::styled(time_str, Style::default().fg(muted).bg(bg_color)),
                         ]));
                         msg_lines.push(Line::from(vec![
-                            Span::styled("   ", Style::default().fg(text)),
+                            Span::styled("   ", Style::default().bg(bg_color)),
                             Span::styled(format!("│ {} │", bubble_text), Style::default().fg(text).bg(to_ratatui_color(app.palette.elevated))),
                         ]));
                         msg_lines.push(Line::from(vec![
-                            Span::styled("   ", Style::default().fg(text)),
-                            Span::styled("╰────────────────────────────────────╯", Style::default().fg(success)),
+                            Span::styled("   ", Style::default().bg(bg_color)),
+                            Span::styled("╰────────────────────────────────────╯", Style::default().fg(success).bg(bg_color)),
                         ]));
                         msg_lines.push(Line::raw(""));
                     }
@@ -653,6 +761,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(msg_title);
             frame.render_widget(Paragraph::new(msg_lines).block(msg_block), right_chunks[0]);
 
@@ -691,6 +800,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(if app.is_chat_input_focused { primary_focus } else { border }))
+                .style(Style::default().bg(bg_color))
                 .title(" Mensagem (Enter: Enviar · c: Anexo · v: Voz) ");
             frame.render_widget(Paragraph::new(input_line).block(input_block), right_chunks[1]);
 
@@ -740,6 +850,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     .borders(Borders::ALL)
                     .border_type(BorderType::Rounded)
                     .border_style(Style::default().fg(border))
+                    .style(Style::default().bg(bg_color))
                     .title(" PERFIL & SEGURANÇA ");
                 frame.render_widget(Paragraph::new(info_lines).block(info_block), chat_chunks[2]);
             }
@@ -749,6 +860,9 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
         // 03 GROUPS & CHANNELS
         // ==========================================
         WorkspaceArea::Groups => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let group_chunks = Layout::default()
                 .direction(Direction::Horizontal)
                 .margin(1)
@@ -794,7 +908,8 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
             let filter_block = Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
-                .border_style(Style::default().fg(border));
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color));
             frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(filter_block), left_chunks[0]);
 
             // Groups List
@@ -823,6 +938,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" Comunidades P2P ");
             frame.render_widget(List::new(group_items).block(groups_block), left_chunks[1]);
 
@@ -830,7 +946,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
             app.rects.group_create_btn = left_chunks[2];
             let create_btn = Paragraph::new(Line::from(vec![
                 Span::styled(" [ + Criar Novo Grupo / Canal (n) ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-            ])).alignment(Alignment::Center).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(primary)));
+            ])).alignment(Alignment::Center).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(primary)).style(Style::default().bg(bg_color)));
             frame.render_widget(create_btn, left_chunks[2]);
 
             // Right Pane: Group Details & Topics
@@ -866,14 +982,71 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" Painel da Comunidade ");
             frame.render_widget(Paragraph::new(detail_lines).block(detail_block), group_chunks[1]);
         }
 
         // ==========================================
-        // 04 LIBRARY (BookManager Style)
+        // 04 LIBRARY (BookManager Style & Real Reader)
         // ==========================================
         WorkspaceArea::Library => {
+            let bg_color = to_ratatui_color(app.palette.background);
+
+            if app.is_reading_book {
+                frame.render_widget(Clear, area);
+                let reader_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(primary_focus))
+                    .style(Style::default().bg(bg_color))
+                    .title(format!(" 📖 LEITOR NIX: {} (Capítulo {}) ", app.reading_book_title, app.reading_chapter))
+                    .title_style(Style::default().fg(primary_focus).add_modifier(Modifier::BOLD));
+
+                let reader_chunks = Layout::default()
+                    .direction(Direction::Vertical)
+                    .margin(1)
+                    .constraints([
+                        Constraint::Min(8),    // Content
+                        Constraint::Length(2), // Navigation footer
+                    ])
+                    .split(area);
+
+                let visible_lines: Vec<Line> = app.reading_lines
+                    .iter()
+                    .skip(app.reading_scroll)
+                    .take(reader_chunks[0].height as usize)
+                    .map(|l| {
+                        if l.starts_with("# ") {
+                            Line::from(Span::styled(l, Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)))
+                        } else if l.starts_with("## ") {
+                            Line::from(Span::styled(l, Style::default().fg(primary).add_modifier(Modifier::BOLD)))
+                        } else if l.starts_with("──") {
+                            Line::from(Span::styled(l, Style::default().fg(border)))
+                        } else {
+                            Line::from(Span::styled(l, Style::default().fg(text)))
+                        }
+                    })
+                    .collect();
+
+                frame.render_widget(Paragraph::new(visible_lines).block(reader_block), area);
+
+                let footer_text = vec![
+                    Line::from(vec![
+                        Span::styled("[j / ↓]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                        Span::styled(" Rolar Baixo  ·  ", Style::default().fg(muted)),
+                        Span::styled("[k / ↑]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                        Span::styled(" Rolar Cima  ·  ", Style::default().fg(muted)),
+                        Span::styled("[Espaço / PgDn]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                        Span::styled(" Avançar  ·  ", Style::default().fg(muted)),
+                        Span::styled("[Esc / q]", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                        Span::styled(" Sair do Leitor", Style::default().fg(muted)),
+                    ]),
+                ];
+                frame.render_widget(Paragraph::new(footer_text), reader_chunks[1]);
+                return;
+            }
+
             let lib_chunks = Layout::default()
                 .direction(Direction::Horizontal)
                 .margin(1)
@@ -882,6 +1055,9 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Constraint::Min(35),   // Book cover art & details
                 ])
                 .split(area);
+
+            frame.render_widget(Clear, lib_chunks[0]);
+            frame.render_widget(Clear, lib_chunks[1]);
 
             let left_chunks = Layout::default()
                 .direction(Direction::Vertical)
@@ -916,7 +1092,12 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 }
                 filter_spans.push(Span::raw(" "));
             }
-            frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), left_chunks[0]);
+            let filter_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color));
+            frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(filter_block), left_chunks[0]);
 
             // Books List
             let visible_books = app.visible_books();
@@ -939,7 +1120,13 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Line::from(Span::styled(format!("    {} · {}", b.volume, b.status), Style::default().fg(muted))),
                 ]));
             }
-            frame.render_widget(List::new(book_items).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" BookManager Volumes ")), left_chunks[1]);
+            let list_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" BookManager Volumes ");
+            frame.render_widget(List::new(book_items).block(list_block), left_chunks[1]);
 
             // Add & Scan buttons
             app.rects.lib_add_btn = Rect::new(left_chunks[2].x + 1, left_chunks[2].y, 14, 3);
@@ -948,12 +1135,19 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 Span::styled(" [ + Adicionar (a) ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
                 Span::styled(" [ ↻ Escanear ] ", Style::default().fg(primary)),
             ]);
-            frame.render_widget(Paragraph::new(action_btns).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), left_chunks[2]);
+            let btns_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color));
+            frame.render_widget(Paragraph::new(action_btns).block(btns_block), left_chunks[2]);
 
             // Right Pane: Book Cover Art + Full Metadata Card
             let selected_book = visible_books
                 .get(app.selected_book_idx)
                 .and_then(|&idx| app.library_books.get(idx));
+
+            app.rects.lib_read_btn = Rect::new(lib_chunks[1].x + 2, lib_chunks[1].y + lib_chunks[1].height.saturating_sub(3), 26, 1);
 
             let mut detail_lines = Vec::new();
             if let Some(b) = selected_book {
@@ -979,19 +1173,29 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Span::styled("   [ ✏️ Editar ] ", Style::default().fg(muted)),
                 ]));
             }
-            frame.render_widget(Paragraph::new(detail_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Ficha Técnica do Volume ")), lib_chunks[1]);
+            let detail_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" Ficha Técnica do Volume ");
+            frame.render_widget(Paragraph::new(detail_lines).block(detail_block), lib_chunks[1]);
         }
 
         // ==========================================
         // 05 MEDIA (STRM & MovieBox + Real MPD)
         // ==========================================
         WorkspaceArea::Media => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let media_chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .margin(1)
                 .constraints([
-                    Constraint::Length(3), // Top Filters: [ Todos ] [ Filmes ] [ Séries ] [ Animes ] [ Música ]
-                    Constraint::Length(3), // Search bar: > Pesquisar filmes... [MovieBox · ^P]
+                    Constraint::Length(3), // Top Filters
+                    Constraint::Length(3), // Provider Switcher row
+                    Constraint::Length(3), // Search bar
                     Constraint::Min(8),    // Media list & MovieBox Details Card
                     Constraint::Length(4), // Real MPD Audio Daemon Bar
                 ])
@@ -1023,7 +1227,39 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 }
                 filter_spans.push(Span::raw(" "));
             }
-            frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), media_chunks[0]);
+            let filter_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color));
+            frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(filter_block), media_chunks[0]);
+
+            // Provider Switcher row
+            let mut prov_spans = Vec::new();
+            prov_spans.push(Span::styled("Provedor Ativo: ", Style::default().fg(muted)));
+            let mut px = media_chunks[1].x + 18;
+            for (idx, prov) in app.media_providers.iter().enumerate() {
+                let is_active = idx == app.active_media_provider;
+                let label = format!("[ {} ]", prov);
+                let plen = label.chars().count() as u16;
+                let r = Rect::new(px, media_chunks[1].y + 1, plen, 1);
+                app.rects.media_providers_btns.push((idx, r));
+                px += plen + 1;
+
+                if is_active {
+                    prov_spans.push(Span::styled(label, Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)));
+                } else {
+                    prov_spans.push(Span::styled(label, Style::default().fg(text)));
+                }
+                prov_spans.push(Span::raw(" "));
+            }
+            let prov_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" Fontes & Motores de Busca (MovieBox / FMHY / Torlink) ");
+            frame.render_widget(Paragraph::new(Line::from(prov_spans)).block(prov_block), media_chunks[1]);
 
             // Search bar
             let cursor = if app.is_media_search_focused { "█" } else { "" };
@@ -1037,7 +1273,13 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 Span::styled(prompt, Style::default().fg(if app.is_media_search_focused { text } else { muted })),
                 Span::styled(cursor, Style::default().fg(primary_focus)),
             ]);
-            frame.render_widget(Paragraph::new(search_line).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(if app.is_media_search_focused { primary_focus } else { border })).title(" STRM / MovieBox Search ")), media_chunks[1]);
+            let search_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(if app.is_media_search_focused { primary_focus } else { border }))
+                .style(Style::default().bg(bg_color))
+                .title(" STRM / MovieBox Search ");
+            frame.render_widget(Paragraph::new(search_line).block(search_block), media_chunks[2]);
 
             // Media items (left) + Detailed Movie Card (right)
             let stage_chunks = Layout::default()
@@ -1046,7 +1288,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Constraint::Length(34), // Media list
                     Constraint::Min(35),   // Detailed Movie Card
                 ])
-                .split(media_chunks[2]);
+                .split(media_chunks[3]);
 
             let visible_media = app.visible_media();
             let mut media_items = Vec::new();
@@ -1073,7 +1315,13 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Line::from(Span::styled(format!("    {} · {} · {}", m.year, m.quality, m.kind), Style::default().fg(muted))),
                 ]));
             }
-            frame.render_widget(List::new(media_items).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Catálogo Cultural ")), stage_chunks[0]);
+            let cat_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" Catálogo Cultural ");
+            frame.render_widget(List::new(media_items).block(cat_block), stage_chunks[0]);
 
             // MovieBox Detailed Card
             let selected_media = visible_media
@@ -1095,6 +1343,12 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 card_lines.push(Line::raw(""));
 
                 // Buttons: Stream, Download, Favorite, MovieBox Options
+                let btn_y = stage_chunks[1].y + stage_chunks[1].height.saturating_sub(3);
+                app.rects.media_stream_btn = Rect::new(stage_chunks[1].x + 2, btn_y, 28, 1);
+                app.rects.media_download_btn = Rect::new(stage_chunks[1].x + 31, btn_y, 26, 1);
+                app.rects.media_fav_btn = Rect::new(stage_chunks[1].x + 58, btn_y, 16, 1);
+                app.rects.media_moviebox_btn = Rect::new(stage_chunks[1].x + 75, btn_y, 14, 1);
+
                 card_lines.push(Line::from(vec![
                     Span::styled(" [ ▶ Assistir no MPV (Enter) ] ", Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)),
                     Span::styled("   [ 📥 Baixar p/ Torlink (d) ] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
@@ -1102,7 +1356,13 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Span::styled("   [ ⚙ Opções (o) ] ", Style::default().fg(primary)),
                 ]));
             }
-            frame.render_widget(Paragraph::new(card_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Ficha Técnica do Filme / Série ")), stage_chunks[1]);
+            let card_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" Ficha Técnica do Filme / Série ");
+            frame.render_widget(Paragraph::new(card_lines).block(card_block), stage_chunks[1]);
 
             // Bottom Real MPD Daemon Audio Bar
             let mpd_lines = if let Some(mpd) = &app.sys_stats.mpd_info {
@@ -1128,13 +1388,22 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     ]),
                 ]
             };
-            frame.render_widget(Paragraph::new(mpd_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(if app.sys_stats.mpd_info.is_some() { success } else { border })).title(" Real MPD Audio Daemon (127.0.0.1:6600) ")), media_chunks[3]);
+            let mpd_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(if app.sys_stats.mpd_info.is_some() { success } else { border }))
+                .style(Style::default().bg(bg_color))
+                .title(" Real MPD Audio Daemon (127.0.0.1:6600) ");
+            frame.render_widget(Paragraph::new(mpd_lines).block(mpd_block), media_chunks[4]);
         }
 
         // ==========================================
-        // 06 DOWNLOADS (TORLINK Layout)
+        // 06 DOWNLOADS (TORLINK Layout matching Reference)
         // ==========================================
         WorkspaceArea::Downloads => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let dl_chunks = Layout::default()
                 .direction(Direction::Horizontal)
                 .margin(1)
@@ -1144,63 +1413,89 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 ])
                 .split(area);
 
-            // Left Categories
+            // Left Categories matching torlink menu:
+            // | All
+            //   Games
+            //   Movies
+            //   TV
+            //   Anime
+            //
+            //   Downloads
+            //   Seeding
             let cat_items: Vec<ListItem> = app.download_categories.iter().enumerate().map(|(idx, cat)| {
                 let is_sel = idx == app.selected_category_idx;
-                let prefix = if is_sel { "▶ " } else { "  " };
+                let prefix = if is_sel { "| " } else { "  " };
                 let style = if is_sel {
                     Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(text)
                 };
 
-                let item_rect = Rect::new(dl_chunks[0].x + 1, dl_chunks[0].y + 1 + idx as u16, dl_chunks[0].width.saturating_sub(2), 1);
+                let item_rect = Rect::new(dl_chunks[0].x + 1, dl_chunks[0].y + 2 + idx as u16 + if idx >= 5 { 1 } else { 0 }, dl_chunks[0].width.saturating_sub(2), 1);
                 app.rects.dl_categories.push((idx, item_rect));
 
                 ListItem::new(format!("{}{}", prefix, cat)).style(style)
             }).collect();
-            frame.render_widget(List::new(cat_items).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" TORLINK ")), dl_chunks[0]);
+            let cat_block = Block::default()
+                .borders(Borders::NONE)
+                .style(Style::default().bg(bg_color));
+            frame.render_widget(List::new(cat_items).block(cat_block), dl_chunks[0]);
 
             // Right Stage
             let right_chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([
-                    Constraint::Length(3), // Banner
-                    Constraint::Length(3), // Magnet Input Bar
-                    Constraint::Min(7),    // Active Transfers Table
-                    Constraint::Length(3), // Action Buttons Bar
+                    Constraint::Length(5), // TORLINK Pixel Art Logo + Top Bar
+                    Constraint::Length(3), // Search box
+                    Constraint::Min(7),    // Content Table
+                    Constraint::Length(2), // Bottom Status / Shortcuts bar
                 ])
                 .split(dl_chunks[1]);
 
-            // TORLINK Banner
+            // TORLINK Pixel Art Logo matching media_1795935386477_4fe5666b.png
+            let bolt_color = Color::Rgb(100, 255, 140);
+            let logo_c1 = Color::Rgb(170, 150, 240);
+            let logo_c2 = Color::Rgb(130, 110, 220);
             let banner_lines = vec![
+                Line::from(Span::styled("torlink", Style::default().fg(muted))),
                 Line::from(vec![
-                    Span::styled("⚡ T Ó R L I N K ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                    Span::styled("· A curated, terminal-native torrent downloader", Style::default().fg(muted)),
+                    Span::styled("   ⚡ ", Style::default().fg(bolt_color).add_modifier(Modifier::BOLD)),
                 ]),
                 Line::from(vec![
-                    Span::styled("   categorias: games · movies · tv · anime · p2p downloads", Style::default().fg(muted)),
+                    Span::styled(" █▀█ █▀█ █▀█ █   █ █ █ █ █▀█", Style::default().fg(logo_c1).add_modifier(Modifier::BOLD)),
                 ]),
+                Line::from(vec![
+                    Span::styled(" █ █ █ █ █▀▀ █   █ █ █ █ █ █", Style::default().fg(logo_c2).add_modifier(Modifier::BOLD)),
+                ]),
+                Line::from(Span::styled("─".repeat(right_chunks[0].width as usize), Style::default().fg(to_ratatui_color(app.palette.border)))),
             ];
             frame.render_widget(Paragraph::new(banner_lines), right_chunks[0]);
 
-            // Magnet Input Bar
+            // Search Box matching reference:
+            // Search
+            // > Search or paste a magnet link...
             let input_rect = right_chunks[1];
             app.rects.dl_input = input_rect;
 
             let cursor = if app.is_download_input_focused { "█" } else { "" };
             let prompt_text = if app.download_search_input.is_empty() && !app.is_download_input_focused {
-                "Search or paste a magnet link... (Pressione [a] ou [Enter] para adicionar)"
+                "Search or paste a magnet link..."
             } else {
                 &app.download_search_input
             };
 
             let input_line = Line::from(vec![
-                Span::styled("📥 > ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                Span::styled("> ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
                 Span::styled(prompt_text, Style::default().fg(if app.is_download_input_focused { text } else { muted })),
                 Span::styled(cursor, Style::default().fg(primary_focus)),
             ]);
-            frame.render_widget(Paragraph::new(input_line).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(if app.is_download_input_focused { primary_focus } else { border })).title(" Adicionar Link Magnet / URL ")), right_chunks[1]);
+            let search_box = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(if app.is_download_input_focused { primary_focus } else { border }))
+                .style(Style::default().bg(bg_color))
+                .title(" Search ");
+            frame.render_widget(Paragraph::new(input_line).block(search_box), right_chunks[1]);
 
             // Main Content Area: Catalog Mode vs Active Transfers Mode
             let is_catalog_mode = app.selected_category_idx <= 4;
@@ -1245,9 +1540,23 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 }
 
                 let block_title = format!(" Latest ({}) ", visible_downloads.len());
-                frame.render_widget(Paragraph::new(table_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(block_title)), right_chunks[2]);
+                let table_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(border))
+                    .style(Style::default().bg(bg_color))
+                    .title(block_title);
+                frame.render_widget(Paragraph::new(table_lines).block(table_block), right_chunks[2]);
 
-                // Shortcuts Footer matching torlink UI exactly
+                // Shortcuts Footer matching torlink UI exactly:
+                // d Download   / Search   m Paste magnet   tab Switch pane   ? Keys
+                let fy = right_chunks[3].y;
+                let fx = right_chunks[3].x;
+                app.rects.dl_download_btn = Rect::new(fx, fy, 13, 1);
+                app.rects.dl_search_btn = Rect::new(fx + 15, fy, 11, 1);
+                app.rects.dl_paste_btn = Rect::new(fx + 28, fy, 17, 1);
+                app.rects.dl_keys_btn = Rect::new(fx + 64, fy, 8, 1);
+
                 let footer_line = Line::from(vec![
                     Span::styled("d ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
                     Span::styled("Download   ", Style::default().fg(muted)),
@@ -1296,16 +1605,32 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                         Span::styled(format!("{:<10}", task.status), Style::default().fg(status_color).add_modifier(Modifier::BOLD)),
                     ]));
                 }
-                frame.render_widget(Paragraph::new(table_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Tarefas de Download & Seeding ")), right_chunks[2]);
+                let trans_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(border))
+                    .style(Style::default().bg(bg_color))
+                    .title(" Tarefas de Download & Seeding ");
+                frame.render_widget(Paragraph::new(table_lines).block(trans_block), right_chunks[2]);
 
                 // Action buttons
+                app.rects.dl_add_btn = Rect::new(right_chunks[3].x + 1, right_chunks[3].y, 26, 3);
+                app.rects.dl_pause_btn = Rect::new(right_chunks[3].x + 28, right_chunks[3].y, 25, 3);
+                app.rects.dl_delete_btn = Rect::new(right_chunks[3].x + 54, right_chunks[3].y, 24, 3);
+                app.rects.dl_clear_btn = Rect::new(right_chunks[3].x + 79, right_chunks[3].y, 26, 3);
+
                 let actions_line = Line::from(vec![
                     Span::styled(" [ (a) + Adicionar Magnet ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
                     Span::styled("   [ (p) ❚❚ Pausar/Retomar ] ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
                     Span::styled("   [ (d) ✖ Cancelar Tarefa ] ", Style::default().fg(to_ratatui_color(app.palette.error)).add_modifier(Modifier::BOLD)),
                     Span::styled("   [ (c) ⚡ Limpar Concluídos ] ", Style::default().fg(muted)),
                 ]);
-                frame.render_widget(Paragraph::new(actions_line).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), right_chunks[3]);
+                let act_block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(border))
+                    .style(Style::default().bg(bg_color));
+                frame.render_widget(Paragraph::new(actions_line).block(act_block), right_chunks[3]);
             }
         }
 
@@ -1313,6 +1638,9 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
         // 07 ARCHIVE (Decentralized Canonical Knowledge Vault)
         // ==========================================
         WorkspaceArea::Archive => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let archive_chunks = Layout::default()
                 .direction(Direction::Horizontal)
                 .margin(1)
@@ -1355,7 +1683,12 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 }
                 filter_spans.push(Span::raw(" "));
             }
-            frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), left_chunks[0]);
+            let filter_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color));
+            frame.render_widget(Paragraph::new(Line::from(filter_spans)).block(filter_block), left_chunks[0]);
 
             // Articles list
             let mut article_items = Vec::new();
@@ -1376,13 +1709,19 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Line::from(Span::styled(format!("    CID: {}... · {}", &a.cid[0..14], a.date), Style::default().fg(muted))),
                 ]));
             }
-            frame.render_widget(List::new(article_items).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Artigos Canônicos ")), left_chunks[1]);
+            let art_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" Artigos Canônicos ");
+            frame.render_widget(List::new(article_items).block(art_block), left_chunks[1]);
 
             // Create article button
             app.rects.archive_new_btn = left_chunks[2];
             let new_article_btn = Paragraph::new(Line::from(vec![
                 Span::styled(" [ + Novo Artigo Canônico (n) ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-            ])).alignment(Alignment::Center).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(primary)));
+            ])).alignment(Alignment::Center).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(primary)).style(Style::default().bg(bg_color)));
             frame.render_widget(new_article_btn, left_chunks[2]);
 
             // Right Pane: Canonical Reader & Verified Claims Graph
@@ -1418,13 +1757,22 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Span::styled("   [ 📤 Exportar JSON Canônico ] ", Style::default().fg(primary)),
                 ]));
             }
-            frame.render_widget(Paragraph::new(reader_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Leitor Canônico do Archive ")), archive_chunks[1]);
+            let read_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(" Leitor Canônico do Archive ");
+            frame.render_widget(Paragraph::new(reader_lines).block(read_block), archive_chunks[1]);
         }
 
         // ==========================================
         // 08 CRYPTO (Monero P2P & Wallet)
         // ==========================================
         WorkspaceArea::Crypto => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let mut lines = vec![
                 Line::from(vec![
                     Span::styled(format!("{:<3} {:<6} {:<18} {:<12} {:<12} {:<24}", "#", "Tipo", "Par P2P", "Quantia XMR", "Cotação USD", "Método de Pagamento"), Style::default().fg(muted).add_modifier(Modifier::BOLD)),
@@ -1447,13 +1795,22 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Span::styled(format!("{:<24}", off.payment_method), Style::default().fg(muted)),
                 ]));
             }
-            frame.render_widget(Paragraph::new(lines).block(stage_block), area);
+            let crypto_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(format!(" {} - {} ", app.current_workspace.code(), app.current_workspace.title_en()));
+            frame.render_widget(Paragraph::new(lines).block(crypto_block), area);
         }
 
         // ==========================================
         // 09 OFF-GRID (LoRa & BLE Mesh Routing)
         // ==========================================
         WorkspaceArea::OffGrid => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let lines = vec![
                 Line::from(Span::styled("📡 NIX OFF-GRID ENGINE // LORA & BLE MESH", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
                 Line::from(Span::styled("Comunicação direta ponto a ponto sem internet ou antenas de celular", Style::default().fg(muted))),
@@ -1472,13 +1829,22 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 Line::from(Span::styled("  • Nó #03 [Repetidora Serra] — RSSI: -82 dBm · 2 saltos · Pacotes retransmitidos", Style::default().fg(muted))),
                 Line::from(Span::styled("  • Nó #07 [Farol Costeiro] — RSSI: -91 dBm · 3 saltos · Operacional", Style::default().fg(muted))),
             ];
-            frame.render_widget(Paragraph::new(lines).block(stage_block), area);
+            let offgrid_block = Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
+                .title(format!(" {} - {} ", app.current_workspace.code(), app.current_workspace.title_en()));
+            frame.render_widget(Paragraph::new(lines).block(offgrid_block), area);
         }
 
         // ==========================================
         // 10 SETTINGS (Full Sovereign Node Settings & Telemetry)
         // ==========================================
         WorkspaceArea::Settings => {
+            frame.render_widget(Clear, area);
+            let bg_color = to_ratatui_color(app.palette.background);
+
             let outer_chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .margin(1)
@@ -1503,6 +1869,11 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                     Constraint::Percentage(50), // Hardware & Locale
                 ])
                 .split(outer_chunks[1]);
+
+            frame.render_widget(Clear, top_row[0]);
+            frame.render_widget(Clear, top_row[1]);
+            frame.render_widget(Clear, bottom_row[0]);
+            frame.render_widget(Clear, bottom_row[1]);
 
             // Panel 1: Identity & Ciphers
             let id_lines = vec![
@@ -1541,6 +1912,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" 1. IDENTIDADE SOBERANA & CRIPTOGRAFIA ");
             frame.render_widget(Paragraph::new(id_lines).block(id_block), top_row[0]);
 
@@ -1586,6 +1958,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" 2. REDE & MOTOR EMBUTIDO TOR ONION V3 ");
             frame.render_widget(Paragraph::new(tor_lines).block(tor_block), top_row[1]);
 
@@ -1638,6 +2011,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" 3. APARÊNCIA & MOTOR DE WALLPAPER ");
             frame.render_widget(Paragraph::new(app_lines).block(app_block), bottom_row[0]);
 
@@ -1676,6 +2050,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
                 .border_style(Style::default().fg(border))
+                .style(Style::default().bg(bg_color))
                 .title(" 4. HARDWARE, SISTEMA & ATALHOS ");
             frame.render_widget(Paragraph::new(sys_lines).block(sys_block), bottom_row[1]);
         }
@@ -1687,7 +2062,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
 // ==========================================
 fn render_help_modal(app: &App, frame: &mut Frame) {
     let size = frame.area();
-    let area = centered_rect(80, 80, size);
+    let area = centered_rect(82, 82, size);
     frame.render_widget(Clear, area);
 
     let primary = to_ratatui_color(app.palette.primary);
@@ -1695,6 +2070,7 @@ fn render_help_modal(app: &App, frame: &mut Frame) {
     let border = to_ratatui_color(app.palette.border);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let help_lines = vec![
         Line::from(Span::styled("   ███╗   ██╗██╗██╗  ██╗", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
@@ -1778,6 +2154,7 @@ fn render_help_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
         .border_style(Style::default().fg(primary_focus))
+        .style(Style::default().bg(bg_color))
         .title(" [?] AJUDA DO NIX (BTOP STYLE) ")
         .title_style(Style::default().fg(primary_focus).add_modifier(Modifier::BOLD));
     frame.render_widget(Paragraph::new(help_lines).block(block), area);
@@ -1792,6 +2169,7 @@ fn render_moviebox_modal(app: &App, frame: &mut Frame) {
     let primary_focus = to_ratatui_color(app.palette.primary_focus);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let tabs = ["1. General", "2. Content Modes", "3. Appearance", "4. Maintenance", "5. Providers"];
     let mut tab_spans = Vec::new();
@@ -1819,6 +2197,7 @@ fn render_moviebox_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(primary))
+        .style(Style::default().bg(bg_color))
         .title(" MovieBox-Tui Configurações ");
     frame.render_widget(Paragraph::new(content_lines).block(block), area);
 }
@@ -1853,6 +2232,7 @@ fn render_new_group_modal(app: &App, frame: &mut Frame) {
     let border = to_ratatui_color(app.palette.border);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let f0 = app.active_modal_field == 0;
     let f1 = app.active_modal_field == 1;
@@ -1894,6 +2274,7 @@ fn render_new_group_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(primary_focus))
+        .style(Style::default().bg(bg_color))
         .title(" 👥 CRIAR NOVA COMUNIDADE P2P ");
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
@@ -1903,11 +2284,11 @@ fn render_new_book_modal(app: &App, frame: &mut Frame) {
     let area = centered_rect(55, 42, size);
     frame.render_widget(Clear, area);
 
-    let primary = to_ratatui_color(app.palette.primary);
     let primary_focus = to_ratatui_color(app.palette.primary_focus);
     let border = to_ratatui_color(app.palette.border);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let f0 = app.active_modal_field == 0;
     let f1 = app.active_modal_field == 1;
@@ -1923,7 +2304,7 @@ fn render_new_book_modal(app: &App, frame: &mut Frame) {
         Line::from(Span::styled("Autor / Mangaká:", Style::default().fg(if f1 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
         Line::from(Span::styled(format!("> {}{}", app.new_book_author, cursor1), Style::default().fg(if f1 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
         Line::raw(""),
-        Line::from(Span::styled("Formatos Suportados: CBZ, CBR, EPUB, PDF com ComicInfo.xml", Style::default().fg(primary))),
+        Line::from(Span::styled("Formatos Suportados: CBZ, CBR, EPUB, PDF com ComicInfo.xml", Style::default().fg(primary_focus))),
         Line::raw(""),
         Line::from(Span::styled("────────────────────────────────────────────────────", Style::default().fg(border))),
         Line::from(vec![
@@ -1940,6 +2321,7 @@ fn render_new_book_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(primary_focus))
+        .style(Style::default().bg(bg_color))
         .title(" 📚 ADICIONAR OBRA AO BOOKMANAGER ");
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
@@ -1954,6 +2336,7 @@ fn render_new_article_modal(app: &App, frame: &mut Frame) {
     let border = to_ratatui_color(app.palette.border);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let f0 = app.active_modal_field == 0;
     let f1 = app.active_modal_field == 1;
@@ -1986,54 +2369,85 @@ fn render_new_article_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(primary_focus))
+        .style(Style::default().bg(bg_color))
         .title(" ✍️ PUBLICAR ARTIGO CANÔNICO ASSINADO ");
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
 
-fn render_attach_modal(app: &App, frame: &mut Frame) {
+fn render_attach_modal(app: &mut App, frame: &mut Frame) {
     let size = frame.area();
-    let area = centered_rect(50, 42, size);
+    let area = centered_rect(65, 55, size);
     frame.render_widget(Clear, area);
 
     let primary_focus = to_ratatui_color(app.palette.primary_focus);
     let border = to_ratatui_color(app.palette.border);
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
-
-    let items = [
-        ("1", "📄 Documento Criptografado (.pdf, .txt, .md)"),
-        ("2", "🖼️ Imagem / Foto (.png, .jpg, .webp)"),
-        ("3", "🎙️ Gravação de Áudio / Voz (.opus, .ogg)"),
-        ("4", "🔑 Chave Pública P2P / Onion v3 (.key, .pub)"),
-        ("5", "📦 Pacote de Dados Assinado (.tar.zst)"),
-    ];
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let mut lines = vec![
-        Line::from(Span::styled("Selecione um arquivo para cifrar com Double Ratchet e enviar:", Style::default().fg(muted))),
-        Line::raw(""),
+        Line::from(vec![
+            Span::styled("📂 Diretório: ", Style::default().fg(muted)),
+            Span::styled(app.attach_dir.to_string_lossy(), Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        ]),
+        Line::from(Span::styled("Selecione um arquivo local para cifrar via Double Ratchet e enviar:", Style::default().fg(muted))),
+        Line::from(Span::styled("───────────────────────────────────────────────────────────────────", Style::default().fg(border))),
     ];
 
-    for (idx, (num, label)) in items.iter().enumerate() {
-        let is_sel = idx == app.selected_attach_idx;
-        let style = if is_sel {
-            Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
+    if app.attach_entries.is_empty() {
+        lines.push(Line::from(Span::styled("  (Nenhum arquivo encontrado)", Style::default().fg(muted))));
+    } else {
+        let max_display = 12;
+        let start_idx = if app.attach_selected_idx >= max_display {
+            app.attach_selected_idx - max_display + 1
         } else {
-            Style::default().fg(text)
+            0
         };
-        let prefix = if is_sel { "▶ " } else { "  " };
-        lines.push(Line::from(vec![
-            Span::styled(format!("{}[{}] ", prefix, num), style),
-            Span::styled(*label, style),
-        ]));
+
+        for (displayed_count, (i, (name, is_dir))) in app.attach_entries.iter().enumerate().skip(start_idx).take(max_display).enumerate() {
+            let is_sel = i == app.attach_selected_idx;
+            let (icon, style) = if *is_dir {
+                ("📁 ", if is_sel {
+                    Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(primary_focus)
+                })
+            } else {
+                let ic = if name.ends_with(".png") || name.ends_with(".jpg") || name.ends_with(".webp") {
+                    "🖼️ "
+                } else if name.ends_with(".mp3") || name.ends_with(".opus") || name.ends_with(".m4a") {
+                    "🎵 "
+                } else if name.ends_with(".pdf") || name.ends_with(".txt") || name.ends_with(".md") {
+                    "📄 "
+                } else {
+                    "📦 "
+                };
+                (ic, if is_sel {
+                    Style::default().fg(text).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(text)
+                })
+            };
+
+            let entry_rect = Rect::new(area.x + 2, area.y + 4 + displayed_count as u16, area.width.saturating_sub(4), 1);
+            app.rects.modal_attach_items.push((i, entry_rect));
+
+            let prefix = if is_sel { "▶ " } else { "  " };
+            lines.push(Line::from(vec![
+                Span::styled(prefix, style),
+                Span::styled(icon, style),
+                Span::styled(name, style),
+            ]));
+        }
     }
 
     lines.push(Line::raw(""));
-    lines.push(Line::from(Span::styled("────────────────────────────────────────────", Style::default().fg(border))));
+    lines.push(Line::from(Span::styled("───────────────────────────────────────────────────────────────────", Style::default().fg(border))));
     lines.push(Line::from(vec![
-        Span::styled("[1-5 / j/k]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-        Span::styled(" Selecionar  ·  ", Style::default().fg(muted)),
-        Span::styled("[Enter]", Style::default().fg(to_ratatui_color(app.palette.success)).add_modifier(Modifier::BOLD)),
-        Span::styled(" Anexar  ·  ", Style::default().fg(muted)),
+        Span::styled("[Enter]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled(" Entrar / Anexar  ·  ", Style::default().fg(muted)),
+        Span::styled("[↑/↓ j/k]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled(" Navegar  ·  ", Style::default().fg(muted)),
         Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
         Span::styled(" Fechar", Style::default().fg(muted)),
     ]));
@@ -2042,44 +2456,66 @@ fn render_attach_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(primary_focus))
-        .title(" 📎 ENVIAR ANEXO / ARQUIVO ");
+        .style(Style::default().bg(bg_color))
+        .title(" 📎 EXPLORADOR DE ARQUIVOS LOCAIS ");
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
 
-fn render_emoji_modal(app: &App, frame: &mut Frame) {
+fn render_emoji_modal(app: &mut App, frame: &mut Frame) {
     let size = frame.area();
-    let area = centered_rect(45, 38, size);
+    let area = centered_rect(50, 40, size);
     frame.render_widget(Clear, area);
 
     let primary_focus = to_ratatui_color(app.palette.primary_focus);
     let border = to_ratatui_color(app.palette.border);
-    let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
-
-    let emojis = [
-        ("1", "🔒"), ("2", "⚡"), ("3", "👍"),
-        ("4", "🛡️"), ("5", "🚀"), ("6", "🖤"),
-        ("7", "💬"), ("8", "🔑"), ("9", "🌐"),
-    ];
+    let text = to_ratatui_color(app.palette.text);
+    let bg_color = to_ratatui_color(app.palette.background);
 
     let mut lines = vec![
         Line::from(Span::styled("Selecione um emoji para inserir na mensagem:", Style::default().fg(muted))),
+        Line::from(Span::styled("───────────────────────────────────────────", Style::default().fg(border))),
         Line::raw(""),
     ];
 
-    for chunk in emojis.chunks(3) {
-        let mut spans = Vec::new();
-        for (num, em) in chunk {
-            spans.push(Span::styled(format!("  [{}] {}   ", num, em), Style::default().fg(text).add_modifier(Modifier::BOLD)));
+    for row in 0..4 {
+        let mut row_spans = Vec::new();
+        row_spans.push(Span::raw("   "));
+        for col in 0..5 {
+            let idx = row * 5 + col;
+            if idx < app.emoji_list.len() {
+                let emoji = app.emoji_list[idx];
+                let is_sel = idx == app.selected_emoji_idx;
+
+                let ex = area.x + 3 + (col as u16 * 7);
+                let ey = area.y + 3 + (row as u16 * 2);
+                let emoji_rect = Rect::new(ex, ey, 6, 1);
+                app.rects.modal_emoji_items.push((idx, emoji_rect));
+
+                if is_sel {
+                    row_spans.push(Span::styled(
+                        format!(" [ {} ] ", emoji),
+                        Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD),
+                    ));
+                } else {
+                    row_spans.push(Span::styled(
+                        format!("   {}   ", emoji),
+                        Style::default().fg(text),
+                    ));
+                }
+                row_spans.push(Span::raw(" "));
+            }
         }
-        lines.push(Line::from(spans));
+        lines.push(Line::from(row_spans));
         lines.push(Line::raw(""));
     }
 
-    lines.push(Line::from(Span::styled("────────────────────────────────────────", Style::default().fg(border))));
+    lines.push(Line::from(Span::styled("───────────────────────────────────────────", Style::default().fg(border))));
     lines.push(Line::from(vec![
-        Span::styled("[1-9]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-        Span::styled(" Inserir Direto  ·  ", Style::default().fg(muted)),
+        Span::styled("[Setas / hjkl]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled(" Navegar  ·  ", Style::default().fg(muted)),
+        Span::styled("[Enter]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled(" Inserir  ·  ", Style::default().fg(muted)),
         Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
         Span::styled(" Fechar", Style::default().fg(muted)),
     ]));
@@ -2088,7 +2524,8 @@ fn render_emoji_modal(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(primary_focus))
-        .title(" 😊 SELECIONAR EMOJI / REAÇÃO ");
+        .style(Style::default().bg(bg_color))
+        .title(" 😊 SELETOR DE EMOJIS ");
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
 
