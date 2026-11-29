@@ -157,6 +157,56 @@ async fn run_app<B: ratatui::backend::Backend>(
                                     }
                                     _ => {}
                                 }
+                            } else if app.is_chat_input_focused {
+                                match key.code {
+                                    KeyCode::Enter => {
+                                        app.send_chat_message();
+                                    }
+                                    KeyCode::Esc => {
+                                        app.is_chat_input_focused = false;
+                                    }
+                                    KeyCode::Backspace => {
+                                        app.chat_input.pop();
+                                    }
+                                    KeyCode::Char(c) => {
+                                        app.chat_input.push(c);
+                                    }
+                                    _ => {}
+                                }
+                            } else if app.is_download_input_focused {
+                                match key.code {
+                                    KeyCode::Enter => {
+                                        app.add_download_task();
+                                        app.is_download_input_focused = false;
+                                    }
+                                    KeyCode::Esc => {
+                                        app.is_download_input_focused = false;
+                                    }
+                                    KeyCode::Backspace => {
+                                        app.download_search_input.pop();
+                                    }
+                                    KeyCode::Char(c) => {
+                                        app.download_search_input.push(c);
+                                    }
+                                    _ => {}
+                                }
+                            } else if app.is_media_search_focused {
+                                match key.code {
+                                    KeyCode::Enter => {
+                                        app.perform_media_search();
+                                        app.is_media_search_focused = false;
+                                    }
+                                    KeyCode::Esc => {
+                                        app.is_media_search_focused = false;
+                                    }
+                                    KeyCode::Backspace => {
+                                        app.media_search_input.pop();
+                                    }
+                                    KeyCode::Char(c) => {
+                                        app.media_search_input.push(c);
+                                    }
+                                    _ => {}
+                                }
                             } else {
                                 // Normal workspace keyboard navigation
                                 match key.code {
@@ -168,6 +218,9 @@ async fn run_app<B: ratatui::backend::Backend>(
                                         app.is_command_mode = true;
                                         app.command_buffer.clear();
                                     }
+                                    KeyCode::Left => app.prev_workspace(),
+                                    KeyCode::Right => app.next_workspace(),
+
                                     KeyCode::Char('1') => app.current_workspace = WorkspaceArea::Home,
                                     KeyCode::Char('2') => app.current_workspace = WorkspaceArea::Chats,
                                     KeyCode::Char('3') => app.current_workspace = WorkspaceArea::Groups,
@@ -183,18 +236,142 @@ async fn run_app<B: ratatui::backend::Backend>(
                                         app.is_command_mode = true;
                                         app.command_buffer.clear();
                                     }
+
+                                    // Focus / Input actions
+                                    KeyCode::Char('i') | KeyCode::Enter => {
+                                        match app.current_workspace {
+                                            WorkspaceArea::Chats => {
+                                                app.is_chat_input_focused = true;
+                                            }
+                                            WorkspaceArea::Downloads => {
+                                                app.is_download_input_focused = true;
+                                            }
+                                            WorkspaceArea::Media => {
+                                                app.is_media_search_focused = true;
+                                            }
+                                            WorkspaceArea::Settings => {
+                                                app.cycle_theme();
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+
+                                    KeyCode::Char('a') if app.current_workspace == WorkspaceArea::Downloads => {
+                                        app.is_download_input_focused = true;
+                                    }
+
+                                    KeyCode::Char('/') if app.current_workspace == WorkspaceArea::Media => {
+                                        app.is_media_search_focused = true;
+                                    }
+
+                                    KeyCode::Char('p') => {
+                                        if app.current_workspace == WorkspaceArea::Downloads {
+                                            app.toggle_download_pause();
+                                        } else if app.current_workspace == WorkspaceArea::Media {
+                                            app.send_mpd("pause");
+                                        }
+                                    }
+
+                                    KeyCode::Char('d') => {
+                                        if app.current_workspace == WorkspaceArea::Downloads {
+                                            app.delete_download_task();
+                                        }
+                                    }
+
+                                    KeyCode::Char('n') if app.current_workspace == WorkspaceArea::Media => {
+                                        app.send_mpd("next");
+                                    }
+
+                                    KeyCode::Char('s') if app.current_workspace == WorkspaceArea::Media => {
+                                        app.send_mpd("stop");
+                                    }
+
+                                    KeyCode::Char('t') if app.current_workspace == WorkspaceArea::Settings => {
+                                        app.cycle_theme();
+                                    }
+
+                                    KeyCode::Char('l') if app.current_workspace == WorkspaceArea::Settings => {
+                                        app.cycle_locale();
+                                    }
+
                                     KeyCode::Char('j') | KeyCode::Down => {
-                                        app.next_workspace();
+                                        if app.active_pane == ActivePane::WorkspacesList {
+                                            app.next_workspace();
+                                        } else {
+                                            match app.current_workspace {
+                                                WorkspaceArea::Chats => {
+                                                    if app.selected_conversation_idx + 1 < app.conversations.len() {
+                                                        app.selected_conversation_idx += 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Downloads => {
+                                                    if app.selected_download_idx + 1 < app.download_tasks.len() {
+                                                        app.selected_download_idx += 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Media => {
+                                                    if app.selected_media_idx + 1 < app.media_results.len() {
+                                                        app.selected_media_idx += 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Library => {
+                                                    if app.selected_book_idx + 1 < app.library_books.len() {
+                                                        app.selected_book_idx += 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Crypto => {
+                                                    if app.selected_crypto_idx + 1 < app.crypto_offers.len() {
+                                                        app.selected_crypto_idx += 1;
+                                                    }
+                                                }
+                                                _ => app.next_workspace(),
+                                            }
+                                        }
                                     }
+
                                     KeyCode::Char('k') | KeyCode::Up => {
-                                        app.prev_workspace();
+                                        if app.active_pane == ActivePane::WorkspacesList {
+                                            app.prev_workspace();
+                                        } else {
+                                            match app.current_workspace {
+                                                WorkspaceArea::Chats => {
+                                                    if app.selected_conversation_idx > 0 {
+                                                        app.selected_conversation_idx -= 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Downloads => {
+                                                    if app.selected_download_idx > 0 {
+                                                        app.selected_download_idx -= 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Media => {
+                                                    if app.selected_media_idx > 0 {
+                                                        app.selected_media_idx -= 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Library => {
+                                                    if app.selected_book_idx > 0 {
+                                                        app.selected_book_idx -= 1;
+                                                    }
+                                                }
+                                                WorkspaceArea::Crypto => {
+                                                    if app.selected_crypto_idx > 0 {
+                                                        app.selected_crypto_idx -= 1;
+                                                    }
+                                                }
+                                                _ => app.prev_workspace(),
+                                            }
+                                        }
                                     }
+
                                     KeyCode::Tab => {
                                         app.active_pane = match app.active_pane {
                                             ActivePane::WorkspacesList => ActivePane::MainContent,
                                             ActivePane::MainContent => ActivePane::WorkspacesList,
+                                            ActivePane::InputBar => ActivePane::MainContent,
                                         };
                                     }
+
                                     KeyCode::Char('b') => {
                                         app.screen = AppScreen::BootSequence;
                                         app.boot_step = 0;

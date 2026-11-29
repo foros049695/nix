@@ -151,6 +151,24 @@ impl RealSystemStats {
         })
     }
 
+    pub fn send_mpd_command(cmd: &str) -> Option<()> {
+        let addr: SocketAddr = "127.0.0.1:6600".parse().ok()?;
+        let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(80)).ok()?;
+        stream.set_read_timeout(Some(Duration::from_millis(150))).ok()?;
+        stream.set_write_timeout(Some(Duration::from_millis(150))).ok()?;
+
+        let mut reader = BufReader::new(stream.try_clone().ok()?);
+        let mut greeting = String::new();
+        reader.read_line(&mut greeting).ok()?;
+        if !greeting.starts_with("OK MPD") {
+            return None;
+        }
+
+        let cmd_bytes = format!("{}\nclose\n", cmd);
+        let _ = stream.write_all(cmd_bytes.as_bytes());
+        Some(())
+    }
+
     fn count_files(dir: &Path) -> usize {
         if !dir.exists() {
             return 0;

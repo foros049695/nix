@@ -9,6 +9,7 @@ members = [
     "crates/nix-providers",
     "crates/nix-library",
     "crates/nix-downloads",
+    "crates/nix-gui",
 ]
 
 [workspace.package]
