@@ -81,12 +81,15 @@ import 'workspace_folder_store.dart';
 enum NixActiveArea {
   homePrivate, // Conversas privadas, Mensagens Salvas, Amigos, Solicitações e Card ID
   spaces,      // Espaços / Grupos e Canais
+  library,     // Acervo Cultural, Livros, Mangás, PDFs e Leitores
+  mediaIndex,  // Nix Media Index Offline-First (Acervo Cultural & MPD)
+  downloads,   // Nix Downloads & Torrent Index
+  archive,     // Nix Archive Ambiente Dedicado & Cofre
+  moneroP2p,   // Mercado Monero P2P Não Custodial
+  offGrid,     // Rede Mesh Off-Grid (BLE, LoRa & P2P)
+  settings,    // Configurações Soberanas & Perfil
   explore,     // Explorar Canais e Grupos Públicos
   github,      // GitHub Discovery (Starwire)
-  moneroP2p,   // Mercado Monero P2P Não Custodial
-  mediaIndex,  // Nix Media Index Offline-First (Acervo Cultural)
-  downloads,   // Nix Downloads & Torrent Index
-  archive,     // Nix Archive Ambiente Dedicado
 }
 
 enum ConversationFilter {
@@ -2676,7 +2679,7 @@ class NixState extends ChangeNotifier {
       currentActivity: '',
       memberSinceYear: '26',
       avatarStyle: 'nyx_emblem',
-      culturalItems: MockData.getInitialUserProfile().culturalItems,
+      culturalItems: const [],
     );
     const defaultChannel = Channel(
       id: 'general_saved',
@@ -3390,7 +3393,7 @@ class NixState extends ChangeNotifier {
 
   // ================= NAVEGAÇÃO DE ÁREAS =================
 
-  void openHomePrivateArea({bool resetToDashboard = false, bool resetToCardId = false}) {
+  void openHomePrivateArea({bool resetToDashboard = false, bool resetToCardId = false, bool resetToChats = false}) {
     _activeArea = NixActiveArea.homePrivate;
     _activeFolderId = 'private';
     if (resetToCardId) {
@@ -3399,6 +3402,8 @@ class NixState extends ChangeNotifier {
     } else if (resetToDashboard) {
       _homeSubTab = HomeSubTab.dashboard;
       _selectedDm = null;
+    } else if (resetToChats || _homeSubTab == HomeSubTab.dashboard) {
+      _homeSubTab = HomeSubTab.directChat;
     }
     _clearTransientMessageModes();
     notifyListeners();
@@ -3446,6 +3451,43 @@ class NixState extends ChangeNotifier {
   void openArchiveArea() {
     _activeArea = NixActiveArea.archive;
     _clearTransientMessageModes();
+    notifyListeners();
+  }
+
+  void openSpacesArea() {
+    _activeArea = NixActiveArea.spaces;
+    _clearTransientMessageModes();
+    selectFolder('all');
+    if (_spaces.isNotEmpty) {
+      selectSpace(_currentSpace);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  void openLibraryArea() {
+    _activeArea = NixActiveArea.library;
+    _clearTransientMessageModes();
+    notifyListeners();
+  }
+
+  void openOffGridArea() {
+    _activeArea = NixActiveArea.offGrid;
+    _clearTransientMessageModes();
+    notifyListeners();
+  }
+
+  void openSettingsArea() {
+    _activeArea = NixActiveArea.settings;
+    _clearTransientMessageModes();
+    notifyListeners();
+  }
+
+  bool _matrixRainEnabled = false;
+  bool get matrixRainEnabled => _matrixRainEnabled;
+
+  void toggleMatrixRain() {
+    _matrixRainEnabled = !_matrixRainEnabled;
     notifyListeners();
   }
 
@@ -5418,11 +5460,11 @@ class NixState extends ChangeNotifier {
     notifyListeners();
   }
 
-  double get dockWidth => _settings.dockWidth;
+  double get dockWidth => _settings.dockWidth < 120.0 ? 168.0 : _settings.dockWidth;
   double get sidebarWidth => _settings.sidebarWidth;
 
   void updateDockWidth(double width) {
-    final clamped = width.clamp(64.0, 110.0);
+    final clamped = width.clamp(64.0, 220.0);
     if ((clamped - _settings.dockWidth).abs() > 0.5) {
       _settings = _settings.copyWith(dockWidth: clamped);
       _persistState();
@@ -5440,7 +5482,7 @@ class NixState extends ChangeNotifier {
   }
 
   void resetDockWidth() {
-    _settings = _settings.copyWith(dockWidth: 78.0);
+    _settings = _settings.copyWith(dockWidth: 168.0);
     _persistState();
     notifyListeners();
   }

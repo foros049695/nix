@@ -50,6 +50,19 @@ class _NixMediaIndexViewState extends State<NixMediaIndexView>
   String? _catalogError;
   int _searchGeneration = 0;
 
+  final List<String> _providers = [
+    'Todos os Motores',
+    'FMHY Index',
+    'MovieBox',
+    'YTS',
+    '1337x',
+    'Nyaa',
+    'EZTV',
+    'Torlink',
+    'MPD Local',
+  ];
+  String _selectedProvider = 'Todos os Motores';
+
   final List<({String label, String? kind, IconData icon})> _kindFilters = [
     (label: 'Todas', kind: null, icon: Icons.all_inclusive_rounded),
     (label: 'Filmes', kind: 'movie', icon: Icons.movie_outlined),
@@ -1222,6 +1235,53 @@ class _NixMediaIndexViewState extends State<NixMediaIndexView>
                       ),
                     );
                   }).toList(),
+                ),
+              ),
+              const SizedBox(height: 6),
+              // Seletor de Provedores de Busca (FMHY / MovieBox / Torlink / MPD)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Text(
+                      'PROVEDOR:',
+                      style: TextStyle(
+                        color: NixColors.accentPrimary,
+                        fontFamily: 'monospace',
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    for (final prov in _providers)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          selected: _selectedProvider == prov,
+                          showCheckmark: false,
+                          label: Text(prov),
+                          labelStyle: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            color: _selectedProvider == prov
+                                ? Colors.white
+                                : NixColors.textSecondary,
+                            fontWeight: _selectedProvider == prov
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                          backgroundColor: NixColors.surfaceSidebar,
+                          selectedColor: NixColors.accentPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                          onSelected: (val) {
+                            if (val) {
+                              setState(() => _selectedProvider = prov);
+                              _executeSearch();
+                            }
+                          },
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

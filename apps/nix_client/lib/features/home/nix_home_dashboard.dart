@@ -90,15 +90,16 @@ class NixHomeDashboard extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            '>_',
+            '''███╗   ██╗██╗██╗  ██╗\n████╗  ██║██║╚██╗██╔╝\n██╔██╗ ██║██║ ╚███╔╝ \n██║╚██╗██║██║ ██╔██╗ \n██║ ╚████║██║██╔╝ ██╗\n╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝''',
             style: TextStyle(
               color: NixColors.accentPrimary,
               fontFamily: 'monospace',
               fontWeight: FontWeight.w900,
-              fontSize: 18,
+              fontSize: 10,
+              height: 1.1,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,11 +109,11 @@ class NixHomeDashboard extends StatelessWidget {
                   spacing: 8,
                   children: [
                     Text(
-                      'NIX // NEXT GENERATION',
+                      'NIX ECOSYSTEM // NEXT GENERATION',
                       style: TextStyle(
                         color: NixColors.textPrimary,
-                        fontFamily: 'PixelifySans',
-                        fontSize: 16,
+                        fontFamily: 'monospace',
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2,
                       ),
@@ -125,7 +126,7 @@ class NixHomeDashboard extends StatelessWidget {
                         border: Border.all(color: NixColors.accentPrimary.withValues(alpha: 0.3)),
                       ),
                       child: Text(
-                        'v2.6.150-NEXT',
+                        'SOVEREIGN NODE 1',
                         style: TextStyle(
                           color: NixColors.accentPrimary,
                           fontSize: 10,
@@ -136,13 +137,14 @@ class NixHomeDashboard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
-                  'Hybrid TUI/GUI · Local-First Ecosystem · No Account · Zero Telemetry',
+                  'Admin: ${state.userProfile.effectiveDisplayName} · ID: ${state.primaryIdentity?.publicId ?? state.userProfile.publicId}\nZero accounts · Zero mandatory cloud · 100% Rust architecture · Keyboard & Mouse First · Double Ratchet E2EE',
                   style: TextStyle(
                     color: NixColors.textMuted,
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontFamily: 'monospace',
+                    height: 1.35,
                   ),
                 ),
               ],
@@ -380,13 +382,13 @@ class NixHomeDashboard extends StatelessWidget {
                   ],
                 ),
               ),
-              // Decoupled 3D Pager / Card ID Action Button
+              // Card ID / Perfil Action Button
               OutlinedButton.icon(
                 onPressed: () {
                   if (onOpenCardId != null) {
                     onOpenCardId!();
                   } else {
-                    state.selectHomeSubTab(HomeSubTab.cardId);
+                    state.openProfileOverlay();
                   }
                 },
                 style: OutlinedButton.styleFrom(
@@ -397,7 +399,7 @@ class NixHomeDashboard extends StatelessWidget {
                 ),
                 icon: Icon(Icons.badge_outlined, size: 14, color: NixColors.accentPrimary),
                 label: Text(
-                  '3D Pager / Card ID',
+                  'Card ID / Perfil',
                   style: TextStyle(
                     color: NixColors.accentPrimary,
                     fontSize: 11,
@@ -471,7 +473,7 @@ class NixHomeDashboard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'SECTION 8 // CORE WORKSPACES',
+                'WORKSPACES // NAVEGAÇÃO RÁPIDA (1-0)',
                 style: TextStyle(
                   color: NixColors.accentPrimary,
                   fontSize: 11,
@@ -500,11 +502,24 @@ class NixHomeDashboard extends StatelessWidget {
             childAspectRatio: 3.2,
             children: [
               _buildWorkspaceTile(
+                numKey: '01',
+                label: 'Home',
+                sub: 'System Dashboard & Journal',
+                icon: Icons.dashboard_outlined,
+                onTap: () {
+                  state.openHomePrivateArea();
+                  state.selectHomeSubTab(HomeSubTab.dashboard);
+                },
+              ),
+              _buildWorkspaceTile(
                 numKey: '02',
                 label: 'Chats',
                 sub: 'E2EE Direct Messages',
                 icon: Icons.chat_bubble_outline_rounded,
-                onTap: () => state.openHomePrivateArea(),
+                onTap: () {
+                  state.openHomePrivateArea();
+                  state.selectHomeSubTab(HomeSubTab.directChat);
+                },
               ),
               _buildWorkspaceTile(
                 numKey: '03',
@@ -512,6 +527,7 @@ class NixHomeDashboard extends StatelessWidget {
                 sub: 'Private Spaces & Channels',
                 icon: Icons.forum_outlined,
                 onTap: () {
+                  state.openSpacesArea();
                   state.selectFolder('all');
                   if (state.spaces.isNotEmpty) state.selectSpace(state.currentSpace);
                 },
@@ -521,7 +537,7 @@ class NixHomeDashboard extends StatelessWidget {
                 label: 'Library',
                 sub: 'Books, Manga & ComicInfo',
                 icon: Icons.menu_book_outlined,
-                onTap: () => state.openMediaIndexArea(),
+                onTap: () => state.openLibraryArea(),
               ),
               _buildWorkspaceTile(
                 numKey: '05',
@@ -556,20 +572,14 @@ class NixHomeDashboard extends StatelessWidget {
                 label: 'Off-Grid',
                 sub: 'BLE & LoRa Mesh Radio',
                 icon: Icons.wifi_tethering_rounded,
-                onTap: () {
-                  if (state.isStrictOffGridMode) {
-                    state.exitOffGridModeAndConnectTor();
-                  } else {
-                    state.enterStrictOffGridMode();
-                  }
-                },
+                onTap: () => state.openOffGridArea(),
               ),
               _buildWorkspaceTile(
                 numKey: '10',
                 label: 'Settings',
                 sub: 'Themes, Keys & Config',
                 icon: Icons.settings_outlined,
-                onTap: () => state.openProfileOverlay(startInSettings: true),
+                onTap: () => state.openSettingsArea(),
               ),
             ],
           ),

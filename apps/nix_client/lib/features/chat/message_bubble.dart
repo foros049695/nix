@@ -17,6 +17,7 @@ import 'offline_location_card.dart';
 import 'offline_location_picker_dialog.dart';
 import 'work_share_card.dart';
 import '../../core/models/channel.dart';
+import '../profile/nix_user_avatar.dart';
 import 'channel_comments_sheet.dart';
 
 class MessageBubble extends StatefulWidget {
@@ -616,6 +617,20 @@ class _MessageBubbleState extends State<MessageBubble> {
               ],
             ),
           ),
+          if (isMe && !isAnnouncement)
+            Container(
+              width: 32,
+              height: 32,
+              margin: const EdgeInsets.only(top: 2, left: 10),
+              decoration: BoxDecoration(
+                color: NixColors.surfaceCard,
+                shape: BoxShape.circle,
+                border: Border.all(color: accent.withValues(alpha: 0.6)),
+              ),
+              child: const Center(
+                child: NixUserAvatar(size: 30, showBorder: false),
+              ),
+            ),
         ],
       ),
     );

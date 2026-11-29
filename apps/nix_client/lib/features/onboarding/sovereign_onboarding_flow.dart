@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../profile/pager_housing.dart';
 import '../profile/pager_wallpaper_layer.dart';
-import '../design/nix_bilingual_label.dart';
 import '../design/nix_surfaces.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -593,53 +592,112 @@ class _SovereignOnboardingFlowState extends State<SovereignOnboardingFlow> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 570),
-        child: PagerHousing(
-          wallpaper: wallpaper,
-          caseColor: settings.pagerCaseColor,
-          lcdColor: settings.pagerLcdColor,
-          reducedMotion: widget.nixState.settings.reducedMotion,
-          minDisplayHeight: 242,
-          onMenu: () => setState(() => _showDiagnostics = !_showDiagnostics),
-          onNext: canAdvance ? _handleNextStepAction : null,
-          nextLabel: 'Prosseguir no Pager',
-          screen: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const NixBilingualLabel(
-                  label: 'Acesso',
-                  japanese: '認証',
-                  style: TextStyle(fontFamily: pagerDisplayFont, color: pagerInk, fontSize: 17),
-                ),
-                const Divider(color: pagerRule),
-                PagerGuide(
-                  message: description,
-                  reducedMotion: widget.nixState.settings.reducedMotion,
-                  actions: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      FilledButton(
-                        key: const Key('onboarding_next_button'),
-                        onPressed: _handleNextStepAction,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: pagerInk, foregroundColor: lcd,
-                          textStyle: const TextStyle(fontFamily: pagerDisplayFont, fontSize: 16),
-                        ),
-                        child: const Text('Iniciar'),
-                      ),
-                      TextButton(
-                        key: const Key('onboarding_restore_button'),
-                        onPressed: _showRestoreFromSeedDialog,
-                        style: TextButton.styleFrom(foregroundColor: pagerInk),
-                        child: const Text('Já tenho acesso'),
-                      ),
-                    ],
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            decoration: BoxDecoration(
+            color: const Color(0xFF000000),
+            borderRadius: BorderRadius.circular(NixTokens.radiusSm),
+            border: Border.all(
+              color: NixColors.accentPrimary.withValues(alpha: 0.8),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: NixColors.accentPrimary.withValues(alpha: 0.2),
+                blurRadius: 24,
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Text(
+                  '''███╗   ██╗██╗██╗  ██╗\n████╗  ██║██║╚██╗██╔╝\n██╔██╗ ██║██║ ╚███╔╝ \n██║╚██╗██║██║ ██╔██╗ \n██║ ╚████║██║██╔╝ ██╗\n╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝''',
+                  style: TextStyle(
+                    color: NixColors.accentPrimary,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    height: 1.15,
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'ACESSO SOBERANO // CRIAÇÃO DE IDENTIDADE CRIPTOGRÁFICA',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: NixColors.textPrimary,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                description,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: NixColors.textSecondary,
+                  fontFamily: 'monospace',
+                  fontSize: 11.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                key: const Key('onboarding_next_button'),
+                onPressed: canAdvance ? _handleNextStepAction : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: NixColors.accentPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                label: const Text(
+                  '[Iniciar Configuração Soberana]',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('onboarding_restore_button'),
+                onPressed: _showRestoreFromSeedDialog,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: NixColors.accentPrimary,
+                  side: BorderSide(
+                    color: NixColors.accentPrimary.withValues(alpha: 0.6),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                icon: const Icon(Icons.key_rounded, size: 16),
+                label: const Text(
+                  '[Já tenho acesso - Restaurar via 24 Palavras]',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ],
           ),
+        ),
         ),
       ),
     );

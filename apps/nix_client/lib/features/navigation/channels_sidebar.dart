@@ -9,6 +9,7 @@ import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
 import '../calls/active_call_bar.dart';
 import '../dialogs/create_channel_dialog.dart';
+import '../dialogs/create_space_dialog.dart';
 import '../forum/forum_channel_view.dart';
 import '../profile/nix_user_avatar.dart';
 import 'workspace_drag_source.dart';
@@ -105,6 +106,100 @@ class ChannelsSidebar extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+
+          // Botão Criar Grupo / Canal
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: InkWell(
+              key: const Key('create_group_or_channel_button'),
+              onTap: () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  backgroundColor: Colors.transparent,
+                  builder: (ctx) => Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: NixColors.surfaceCard,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                      border: Border.all(color: NixColors.surfaceBorder),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'CRIAR NOVO GRUPO OU CANAL SOBERANO',
+                          style: TextStyle(
+                            color: NixColors.textPrimary,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        ListTile(
+                          leading: Icon(Icons.group_add_rounded, color: NixColors.accentPrimary),
+                          title: const Text('Novo Espaço Comunitário / Grupo'),
+                          subtitle: const Text('Cria uma comunidade privada para troca de mensagens e arquivos'),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            showDialog(
+                              context: context,
+                              builder: (_) => const CreateSpaceDialog(),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        ListTile(
+                          leading: Icon(Icons.podcasts_rounded, color: NixColors.accentCyan),
+                          title: const Text('Novo Canal de Transmissão'),
+                          subtitle: const Text('Canal de comunicados, publicações ou fórum temático'),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            showDialog(
+                              context: context,
+                              builder: (_) => const CreateChannelDialog(),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: NixColors.accentPrimary.withValues(alpha: 0.15),
+                  border: Border.all(color: NixColors.accentPrimary.withValues(alpha: 0.6), width: 1.0),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add, size: 16, color: NixColors.accentPrimary),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '[+ Criar Grupo / Canal]',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: NixColors.accentPrimary,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
 

@@ -120,6 +120,8 @@ class LocalDatabase {
             // 4. Fallback SQLite padrão (CI headless sem libsqlcipher compilada)
             'libsqlite3.so',
             'libsqlite3.so.0',
+            '/lib/x86_64-linux-gnu/libsqlite3.so.0',
+            '/lib/libsqlite3.so.0',
             '/usr/lib/x86_64-linux-gnu/libsqlite3.so.0',
             '/usr/lib/libsqlite3.so.0',
             if (home.isNotEmpty) '$home/.local/lib/libsqlite3.so',

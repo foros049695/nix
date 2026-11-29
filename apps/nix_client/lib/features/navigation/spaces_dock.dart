@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/models/space.dart';
+import '../../core/models/direct_message.dart';
 import '../../core/theme.dart';
 import '../../core/theme/nix_colors.dart';
 import '../../core/theme/nix_tokens.dart';
+import '../../core/theme/nix_palette.dart';
 import '../../state/nix_state.dart';
 import '../dialogs/create_space_dialog.dart';
-import '../dialogs/manage_folders_dialog.dart';
-import '../dialogs/nix_symbol_picker.dart';
 import '../offline/share_app_offline_dialog.dart';
 import '../profile/nix_user_avatar.dart';
-import 'workspace_drag_source.dart';
-import 'workspace_image.dart';
+import 'btop_help_modal.dart';
 
-/// Área 1 — Barra vertical compacta de Pastas & Organização (Estilo Telegram Desktop).
+/// Área 1 — Painel Vertical Unificado de Workspaces (01 a 10) & Ações Rápidas.
+/// Estética HUD CLI/TUI retrofuturista, AMOLED, monoespaçada preta e roxa.
 class SpacesDock extends StatelessWidget {
   final double? width;
 
@@ -23,361 +22,447 @@ class SpacesDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final nixState = context.watch<NixState>();
     final effectiveWidth = width ?? nixState.dockWidth;
-    final folders =
-        nixState.folders.where((f) => f.id != 'all' && f.id != 'private');
-    final folderedIds = folders.expand((f) => f.spaceIds).toSet();
-    final standaloneSpaces =
-        nixState.spaces.where((s) => !folderedIds.contains(s.id)).toList();
+    final isCompact = effectiveWidth < 90;
 
     final totalUnreadSpaces =
         nixState.spaces.fold<int>(0, (sum, s) => sum + s.unreadCount);
     final totalUnreadDms =
         nixState.directMessages.fold<int>(0, (sum, d) => sum + d.unreadCount);
-    final allUnread = totalUnreadSpaces + totalUnreadDms;
 
-    return Container(
-      width: effectiveWidth,
-      child: Column(
+    final area = nixState.activeArea;
+    final isHome = area == NixActiveArea.homePrivate &&
+        nixState.homeSubTab == HomeSubTab.dashboard;
+    final isChats = area == NixActiveArea.homePrivate &&
+        nixState.homeSubTab != HomeSubTab.dashboard;
+
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        width: effectiveWidth,
+        decoration: BoxDecoration(
+          color: NixColors.surfaceDock,
+          border: Border(right: BorderSide(color: NixColors.surfaceBorder)),
+        ),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
-          // 1. Gatilho do Perfil / Card ID (Nova Logo do Nix adaptada ao Tema)
-          _NixBrandProfileTrigger(
-            isOverlayOpen: nixState.isProfileOverlayOpen,
-            onTap: () => nixState.openProfileOverlay(),
+          // 1. Logo / Perfil / Card ID Trigger
+          Center(
+            child: _NixBrandProfileTrigger(
+              isOverlayOpen: nixState.isProfileOverlayOpen,
+              onTap: () => nixState.openProfileOverlay(),
+            ),
           ),
           const SizedBox(height: 10),
 
-          // 2. Pasta "Todas" (All Chats)
-          DragTarget<String>(
-            onWillAcceptWithDetails: (details) =>
-                details.data.startsWith('folder:') ||
-                nixState.isWorkspaceItem(details.data),
-            onAcceptWithDetails: (details) {
-              final id = details.data;
-              if (id.startsWith('folder:')) {
-                nixState.dissolveFolder(id.substring(7));
-              } else {
-                nixState.ungroupWorkspaceItem(id);
-              }
-            },
-            builder: (context, candidates, _) => DecoratedBox(
-              decoration: BoxDecoration(
-                color: candidates.isEmpty
-                    ? null
-                    : context.accentColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Tooltip(
-                message: 'Solte aqui para desagrupar',
-                child: _TelegramFolderTab(
-                  key: const Key('folder_tab_all'),
-                  icon: Icons.forum_rounded,
-                  label: 'Todas',
-                  unreadCount: allUnread,
-                  isSelected: nixState.activeFolderId == 'all' &&
-                      nixState.activeArea == NixActiveArea.spaces,
-                  onTap: () {
-                    nixState.selectFolder('all');
-                    if (nixState.spaces.isNotEmpty) {
-                      nixState.selectSpace(nixState.currentSpace);
-                    }
-                  },
+          // 2. Header TUI
+          if (!isCompact)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: Text(
+                'WORKSPACES (1-0)',
+                style: TextStyle(
+                  color: NixColors.accentPrimary,
+                  fontFamily: 'monospace',
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
                 ),
               ),
             ),
-          ),
+          const SizedBox(height: 2),
 
-          // 3. Pasta "Privadas" (Conversas Diretas, Mensagens Salvas, Amigos, Solicitações, Card ID)
-          _TelegramFolderTab(
-            key: const Key('dock_home_private_button'),
-            icon: Icons.person_outline_rounded,
-            label: 'Privadas',
-            unreadCount: totalUnreadDms + nixState.contactRequests.length,
-            isSelected: nixState.activeArea == NixActiveArea.homePrivate ||
-                nixState.activeFolderId == 'private',
-            onTap: () => nixState.openHomePrivateArea(),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Divider(color: NixColors.surfaceBorder, height: 1),
-          ),
-
-          // 4. Pastas Personalizáveis + Espaços com Drag-and-Drop real
+          // 3. Lista dos 10 Workspaces
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               children: [
-                // Pastas de usuário (aceitam DMs, grupos, canais e espaços via Drag-and-Drop)
-                ...folders.map((folder) {
-                  final folderUnread = _computeFolderUnread(nixState, folder);
-                  final folderColor = Color(folder.colorValue);
-                  final isSelected = nixState.activeFolderId == folder.id;
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_home'),
+                  code: '01',
+                  name: 'Home',
+                  icon: Icons.dashboard_outlined,
+                  activeIcon: Icons.dashboard_rounded,
+                  isSelected: isHome,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openHomePrivateArea(resetToDashboard: true),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_chats'),
+                  secondaryKey: const Key('dock_home_private_button'),
+                  code: '02',
+                  name: 'Chats',
+                  icon: Icons.chat_bubble_outline_rounded,
+                  activeIcon: Icons.chat_bubble_rounded,
+                  unreadCount: totalUnreadDms + nixState.contactRequests.length,
+                  isSelected: isChats,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openHomePrivateArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_spaces'),
+                  secondaryKey: const Key('folder_tab_all'),
+                  code: '03',
+                  name: 'Groups',
+                  icon: Icons.forum_outlined,
+                  activeIcon: Icons.forum_rounded,
+                  unreadCount: totalUnreadSpaces,
+                  isSelected: area == NixActiveArea.spaces,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openSpacesArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_library'),
+                  code: '04',
+                  name: 'Library',
+                  icon: Icons.local_library_outlined,
+                  activeIcon: Icons.local_library_rounded,
+                  isSelected: area == NixActiveArea.library,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openLibraryArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_media'),
+                  code: '05',
+                  name: 'Media',
+                  icon: Icons.queue_music_outlined,
+                  activeIcon: Icons.queue_music_rounded,
+                  isSelected: area == NixActiveArea.mediaIndex,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openMediaIndexArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_downloads'),
+                  code: '06',
+                  name: 'Downloads',
+                  icon: Icons.downloading_outlined,
+                  activeIcon: Icons.downloading_rounded,
+                  isSelected: area == NixActiveArea.downloads,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openDownloadsArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_archive'),
+                  code: '07',
+                  name: 'Archive',
+                  icon: Icons.shield_outlined,
+                  activeIcon: Icons.shield_rounded,
+                  isSelected: area == NixActiveArea.archive,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openArchiveArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_crypto'),
+                  secondaryKey: const Key('workspace_tab_market'),
+                  code: '08',
+                  name: 'Crypto',
+                  icon: Icons.currency_exchange_rounded,
+                  activeIcon: Icons.currency_exchange_rounded,
+                  isSelected: area == NixActiveArea.moneroP2p,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openMoneroP2pArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_offGrid'),
+                  code: '09',
+                  name: 'Off-grid',
+                  icon: Icons.sensors_outlined,
+                  activeIcon: Icons.sensors_rounded,
+                  isSelected: area == NixActiveArea.offGrid,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openOffGridArea(),
+                ),
+                _buildWorkspaceItem(
+                  context: context,
+                  key: const Key('workspace_tab_settings'),
+                  code: '10',
+                  name: 'Settings',
+                  icon: Icons.settings_outlined,
+                  activeIcon: Icons.settings_rounded,
+                  isSelected: area == NixActiveArea.settings,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openSettingsArea(),
+                ),
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: DragTarget<String>(
-                      onWillAcceptWithDetails: (details) => details.data
-                              .startsWith('folder:')
-                          ? details.data != 'folder:${folder.id}'
-                          : nixState.isWorkspaceItem(details.data) &&
-                              !folder.spaceIds.contains(details.data) &&
-                              !folder.conversationIds.contains(details.data),
-                      onAcceptWithDetails: (details) {
-                        if (details.data.startsWith('folder:')) {
-                          nixState.moveWorkspaceFolder(
-                              details.data.substring(7), folder.id);
-                        } else {
-                          nixState.assignItemToFolder(details.data, folder.id);
-                        }
-                      },
-                      builder: (context, candidateData, rejectedData) {
-                        final isHoveredDrop = candidateData.isNotEmpty;
-                        return AnimatedContainer(
-                          duration: NixTokens.motionFast,
-                          decoration: isHoveredDrop
-                              ? BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                      color: context.accentColor, width: 1.8),
-                                  color: context.accentColor
-                                      .withValues(alpha: 0.14),
-                                )
-                              : null,
-                          child: Column(
-                            children: [
-                              WorkspaceDragSource(
-                                id: 'folder:${folder.id}',
-                                label: folder.name,
-                                child: _TelegramFolderTab(
-                                  key: Key('folder_tab_${folder.id}'),
-                                  icon: folderIconFromName(folder.iconName),
-                                  label: folder.name,
-                                  customDotColor: folderColor,
-                                  unreadCount: folderUnread,
-                                  isSelected: isSelected,
-                                  onTap: () => nixState.selectFolder(folder.id),
-                                ),
-                              ),
-                              IconButton(
-                                key: ValueKey('folder_expand_${folder.id}'),
-                                constraints: const BoxConstraints(
-                                    minWidth: 40, minHeight: 40),
-                                tooltip: folder.isExpanded
-                                    ? 'Recolher ${folder.name}'
-                                    : 'Expandir ${folder.name}',
-                                onPressed: () =>
-                                    nixState.toggleFolderExpanded(folder.id),
-                                icon: Icon(
-                                    folder.isExpanded
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                    size: 17),
-                              ),
-                              if (folder.isExpanded)
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: folderColor.withValues(alpha: .12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Column(children: [
-                                    for (final space in nixState.spaces.where(
-                                        (space) =>
-                                            folder.spaceIds.contains(space.id)))
-                                      WorkspaceDragSource(
-                                        id: space.id,
-                                        label: space.name,
-                                        child: _SpaceCompactTile(
-                                          space: space,
-                                          isSelected: space.id ==
-                                              nixState.currentSpace.id,
-                                          onTap: () {
-                                            nixState.selectFolder(folder.id);
-                                            nixState.selectSpace(space);
-                                          },
-                                        ),
-                                      ),
-                                    for (final channel in nixState.spaces
-                                        .expand((space) => space.channels)
-                                        .where((channel) => folder
-                                            .conversationIds
-                                            .contains(channel.id)))
-                                      WorkspaceDragSource(
-                                        id: channel.id,
-                                        label: channel.name,
-                                        child: _TelegramFolderTab(
-                                          key: ValueKey(
-                                              'folder_member_${folder.id}_${channel.id}'),
-                                          icon: channel.icon,
-                                          label: channel.name,
-                                          isSelected: channel.id ==
-                                              nixState.currentChannel.id,
-                                          onTap: () {
-                                            nixState.selectFolder(folder.id);
-                                            nixState.selectChannel(channel);
-                                          },
-                                        ),
-                                      ),
-                                    for (final dm in nixState.directMessages
-                                        .where((dm) => folder.conversationIds
-                                            .contains(dm.id)))
-                                      WorkspaceDragSource(
-                                        id: dm.id,
-                                        label: dm.peerName,
-                                        child: _TelegramFolderTab(
-                                          icon: Icons.chat_bubble_outline,
-                                          label: dm.peerName,
-                                          isSelected:
-                                              dm.id == nixState.selectedDm?.id,
-                                          onTap: () =>
-                                              nixState.selectDirectMessage(dm),
-                                        ),
-                                      ),
-                                  ]),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                }),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Divider(color: NixColors.surfaceBorder, height: 1),
+                ),
+                const SizedBox(height: 8),
 
-                // Espaços avulsos (podem ser arrastados entre si para formar pastas)
-                if (standaloneSpaces.isNotEmpty) ...[
+                // Seção Ações Rápidas (Ajuda BTOP, Matrix Rain, Tema, Bloquear)
+                if (!isCompact)
                   Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    child: Divider(color: NixColors.surfaceBorder, height: 1),
-                  ),
-                  ...standaloneSpaces.map((space) {
-                    final isSelected =
-                        nixState.activeArea == NixActiveArea.spaces &&
-                            space.id == nixState.currentSpace.id;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: DragTarget<String>(
-                        onWillAcceptWithDetails: (details) =>
-                            details.data != space.id &&
-                            nixState.isWorkspaceItem(details.data),
-                        onAcceptWithDetails: (details) {
-                          nixState.combineSpacesIntoFolder(
-                              details.data, space.id);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content:
-                                  Text('Nova pasta criada por agrupamento.'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        },
-                        builder: (context, candidateData, rejectedData) {
-                          final isHoveredDrop = candidateData.isNotEmpty;
-                          return WorkspaceDragSource(
-                            id: space.id,
-                            label: space.name,
-                            child: AnimatedContainer(
-                              duration: NixTokens.motionFast,
-                              decoration: isHoveredDrop
-                                  ? BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                          color: context.accentColor,
-                                          width: 1.8),
-                                    )
-                                  : null,
-                              child: _SpaceCompactTile(
-                                space: space,
-                                isSelected: isSelected,
-                                onTap: () => nixState.selectSpace(space),
-                              ),
-                            ),
-                          );
-                        },
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    child: Text(
+                      'AÇÕES RÁPIDAS',
+                      style: TextStyle(
+                        color: NixColors.textMuted,
+                        fontFamily: 'monospace',
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
                       ),
+                    ),
+                  ),
+
+                _buildQuickActionItem(
+                  context: context,
+                  key: const Key('quick_action_help'),
+                  shortcut: '[?]',
+                  label: 'Ajuda (Shift+?)',
+                  icon: Icons.help_outline_rounded,
+                  isCompact: isCompact,
+                  onTap: () => BtopHelpModal.show(context),
+                ),
+                _buildQuickActionItem(
+                  context: context,
+                  key: const Key('quick_action_matrix_rain'),
+                  shortcut: '[w]',
+                  label: nixState.matrixRainEnabled ? 'Wall: Matrix [ON]' : 'Wall: MatrixRain',
+                  icon: Icons.grain_rounded,
+                  isActive: nixState.matrixRainEnabled,
+                  isCompact: isCompact,
+                  onTap: () => nixState.toggleMatrixRain(),
+                ),
+                _buildQuickActionItem(
+                  context: context,
+                  key: const Key('quick_action_theme'),
+                  shortcut: '[t]',
+                  label: 'Tema: ${nixState.currentPalette.name}',
+                  icon: Icons.palette_outlined,
+                  isCompact: isCompact,
+                  onTap: () {
+                    // Alterna ciclicamente entre Violet, Terminal, Amber, Blue
+                    final next = switch (nixState.currentPalette.type) {
+                      NixPaletteType.violet => NixPaletteType.terminal,
+                      NixPaletteType.terminal => NixPaletteType.amber,
+                      NixPaletteType.amber => NixPaletteType.blue,
+                      _ => NixPaletteType.violet,
+                    };
+                    nixState.updatePalette(next);
+                  },
+                ),
+                _buildQuickActionItem(
+                  context: context,
+                  key: const Key('dock_share_offline_button'),
+                  shortcut: '[s]',
+                  label: 'Share Offline',
+                  icon: Icons.wifi_tethering_rounded,
+                  isCompact: isCompact,
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const ShareAppOfflineDialog(),
                     );
-                  }),
-                ],
+                  },
+                ),
+                _buildQuickActionItem(
+                  context: context,
+                  key: const Key('dock_explore_button'),
+                  shortcut: '[e]',
+                  label: 'Explorar',
+                  icon: Icons.explore_outlined,
+                  isCompact: isCompact,
+                  onTap: () => nixState.openExploreArea(),
+                ),
+                _buildQuickActionItem(
+                  context: context,
+                  key: const Key('dock_add_space_button'),
+                  shortcut: '[+]',
+                  label: 'Novo Espaço',
+                  icon: Icons.add_circle_outline_rounded,
+                  isCompact: isCompact,
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const CreateSpaceDialog(),
+                    );
+                  },
+                ),
               ],
             ),
           ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Divider(color: NixColors.surfaceBorder, height: 1),
-          ),
-
-          // 5. Editar Pastas (estilo Telegram "Edit")
-          _DockCompactAction(
-            key: const Key('manage_folders_button'),
-            icon: Icons.tune_rounded,
-            label: 'Editar',
-            tooltip: 'Criar, Editar, Reordenar ou Excluir Pastas',
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (_) => const ManageFoldersDialog(),
-              );
-            },
-          ),
-          const SizedBox(height: 4),
-
-          // 6. Compartilhar Nix Offline (Estilo Briar)
-          _DockCompactAction(
-            key: const Key('dock_share_offline_button'),
-            icon: Icons.wifi_tethering_rounded,
-            label: 'Offline',
-            tooltip: 'Compartilhar Nix Offline (Wi-Fi / Hotspot)',
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (_) => const ShareAppOfflineDialog(),
-              );
-            },
-          ),
-          const SizedBox(height: 4),
-
-          // 7. Explorar Grupos e Canais Públicos
-          _DockCompactAction(
-            key: const Key('dock_explore_button'),
-            icon: Icons.explore_outlined,
-            label: 'Explorar',
-            isSelected: nixState.activeArea == NixActiveArea.explore,
-            tooltip: 'Explorar Canais e Grupos Públicos',
-            onTap: () => nixState.openExploreArea(),
-          ),
-          const SizedBox(height: 4),
-
-          // 8. Adicionar Espaço / Grupo
-          _DockCompactAction(
-            key: const Key('dock_add_space_button'),
-            icon: Icons.add_circle_outline_rounded,
-            label: 'Novo',
-            tooltip: 'Criar Novo Espaço / Grupo',
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (_) => const CreateSpaceDialog(),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
         ],
+      ),
       ),
     );
   }
 
-  int _computeFolderUnread(NixState state, SpaceFolder folder) {
-    int count = 0;
-    for (final sp in state.spaces) {
-      if (folder.spaceIds.contains(sp.id)) count += sp.unreadCount;
+  Widget _buildWorkspaceItem({
+    required BuildContext context,
+    required Key key,
+    Key? secondaryKey,
+    required String code,
+    required String name,
+    required IconData icon,
+    required IconData activeIcon,
+    int unreadCount = 0,
+    required bool isSelected,
+    required bool isCompact,
+    required VoidCallback onTap,
+  }) {
+    final accent = context.accentColor;
+    final accentText = context.accentTextColor;
+
+    Widget child = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 6 : 10,
+            vertical: 7,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? accent.withValues(alpha: 0.22)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: isSelected
+                  ? accent.withValues(alpha: 0.8)
+                  : Colors.transparent,
+              width: 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              // Código monoespaçado (01, 02, etc.)
+              Text(
+                code,
+                style: TextStyle(
+                  color: isSelected ? accentText : NixColors.textMuted,
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              Icon(
+                isSelected ? activeIcon : icon,
+                size: 16,
+                color: isSelected ? accentText : NixColors.iconSecondary,
+              ),
+
+              if (!isCompact) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isSelected ? NixColors.textPrimary : NixColors.textSecondary,
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+
+              if (unreadCount > 0) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: NixColors.accentCyan,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    unreadCount > 99 ? '99+' : '$unreadCount',
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontFamily: 'monospace',
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (secondaryKey != null) {
+      // Envolve com chave secundária invisível para manter retrocompatibilidade com testes existentes
+      child = KeyedSubtree(key: secondaryKey, child: child);
     }
-    for (final dm in state.directMessages) {
-      if (folder.conversationIds.contains(dm.id)) count += dm.unreadCount;
-    }
-    return count;
+
+    return child;
+  }
+
+  Widget _buildQuickActionItem({
+    required BuildContext context,
+    required Key key,
+    required String shortcut,
+    required String label,
+    required IconData icon,
+    bool isActive = false,
+    required bool isCompact,
+    required VoidCallback onTap,
+  }) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(3),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 6 : 8,
+            vertical: 4,
+          ),
+          child: Row(
+            children: [
+              Text(
+                shortcut,
+                style: TextStyle(
+                  color: isActive ? NixColors.accentGreen : NixColors.accentPrimary,
+                  fontFamily: 'monospace',
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (!isCompact) ...[
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isActive ? NixColors.accentGreen : NixColors.textMuted,
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -406,12 +491,15 @@ class _NixBrandProfileTriggerState extends State<_NixBrandProfileTrigger> {
     final isSquare = shape == 'square' ||
         nixState.settings.roundedSquareAvatar ||
         nixState.settings.avatarFrameStyle == 'roundedSquare';
-    final cornerRadiusRatio = (nixState.settings.avatarCornerRadius / 36.0).clamp(0.0, 0.5);
-    final dockBorderRadius = isSquare ? BorderRadius.circular(48 * cornerRadiusRatio) : null;
+    final cornerRadiusRatio =
+        (nixState.settings.avatarCornerRadius / 36.0).clamp(0.0, 0.5);
+    final dockBorderRadius =
+        isSquare ? BorderRadius.circular(48 * cornerRadiusRatio) : null;
 
     return Tooltip(
-      message: 'Pager e configurações',
+      message: 'Nix ID & Perfil Soberano',
       child: MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
@@ -419,9 +507,9 @@ class _NixBrandProfileTriggerState extends State<_NixBrandProfileTrigger> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: NixTokens.motionFast,
-            width: 48,
-            height: 48,
-            padding: const EdgeInsets.all(4),
+            width: 44,
+            height: 44,
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               color: NixColors.surfaceCard,
               shape: isSquare ? BoxShape.rectangle : BoxShape.circle,
@@ -442,293 +530,8 @@ class _NixBrandProfileTriggerState extends State<_NixBrandProfileTrigger> {
                   : null,
             ),
             child: const NixUserAvatar(
-              size: 40,
+              size: 38,
               showBorder: false,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TelegramFolderTab extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final int unreadCount;
-  final Color? customDotColor;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _TelegramFolderTab({
-    super.key,
-    required this.icon,
-    required this.label,
-    this.unreadCount = 0,
-    this.customDotColor,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  State<_TelegramFolderTab> createState() => _TelegramFolderTabState();
-}
-
-class _TelegramFolderTabState extends State<_TelegramFolderTab> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = context.accentColor;
-    final accentText = context.accentTextColor;
-
-    return Tooltip(
-      message: widget.label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: AnimatedContainer(
-            duration: NixTokens.motionFast,
-            margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-            decoration: BoxDecoration(
-              color: widget.isSelected
-                  ? accent.withValues(alpha: 0.16)
-                  : (_hovered
-                      ? NixColors.surfaceCardHover
-                      : Colors.transparent),
-              borderRadius: BorderRadius.circular(10),
-              border: widget.isSelected
-                  ? Border.all(color: accent.withValues(alpha: 0.5), width: 1.0)
-                  : null,
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (widget.customDotColor != null) ...[
-                          Container(
-                            width: 6,
-                            height: 6,
-                            margin: const EdgeInsets.only(right: 3),
-                            decoration: BoxDecoration(
-                              color: widget.customDotColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ],
-                        Icon(
-                          widget.icon,
-                          size: 20,
-                          color: widget.isSelected
-                              ? accentText
-                              : NixColors.iconSecondary,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: widget.isSelected
-                            ? accentText
-                            : NixColors.textSecondary,
-                        fontSize: 10,
-                        fontWeight: widget.isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                if (widget.unreadCount > 0)
-                  Positioned(
-                    right: 4,
-                    top: -2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: widget.isSelected
-                            ? accent
-                            : NixColors.surfaceElevatedHigh,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: NixColors.surfaceDock, width: 1.2),
-                      ),
-                      child: Text(
-                        widget.unreadCount > 99
-                            ? '99+'
-                            : '${widget.unreadCount}',
-                        style: TextStyle(
-                          color: widget.isSelected
-                              ? context.onAccentColor
-                              : NixColors.textPrimary,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SpaceCompactTile extends StatelessWidget {
-  final Space space;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _SpaceCompactTile({
-    required this.space,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = context.accentColor;
-    return Tooltip(
-      message: '${space.name} (${space.categoryTag})',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 14),
-            height: 44,
-            decoration: BoxDecoration(
-              color: isSelected ? accent : NixColors.surfaceCard,
-              borderRadius: BorderRadius.circular(isSelected ? 14 : 22),
-              border: Border.all(
-                color: isSelected ? accent : NixColors.surfaceBorderStrong,
-                width: isSelected ? 1.5 : 1.0,
-              ),
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Center(
-                  child: WorkspaceImage(
-                    path: space.customImagePath,
-                    size: 36,
-                    fallback: NixSymbol(
-                      space.iconEmoji ?? space.initials,
-                      color: isSelected
-                          ? context.onAccentColor
-                          : NixColors.textPrimary,
-                      size: 17,
-                    ),
-                  ),
-                ),
-                if (space.unreadCount > 0)
-                  Positioned(
-                    right: -4,
-                    bottom: -3,
-                    child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: BorderRadius.circular(8),
-                        border:
-                            Border.all(color: NixColors.surfaceDock, width: 1.5),
-                      ),
-                      child: Text(
-                        '${space.unreadCount}',
-                        style: TextStyle(
-                          color: context.onAccentColor,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DockCompactAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String tooltip;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _DockCompactAction({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.tooltip,
-    this.isSelected = false,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = context.accentColor;
-    final accentText = context.accentTextColor;
-    return Tooltip(
-      message: tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 8),
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? accent.withValues(alpha: 0.16)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              border: isSelected
-                  ? Border.all(color: accent.withValues(alpha: 0.45))
-                  : null,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: isSelected ? accentText : NixColors.iconSecondary,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: isSelected ? accentText : NixColors.textMuted,
-                    fontSize: 9.5,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
             ),
           ),
         ),

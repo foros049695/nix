@@ -9,6 +9,7 @@ import 'package:nix_client/core/security/key_vault.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  LocalDatabase.ensureSqliteInitialized();
   sqfliteFfiInit();
 
   group('KeyVault Criptográfico (Marco P0-2 / T-VAULT)', () {

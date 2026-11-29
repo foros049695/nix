@@ -456,7 +456,7 @@ void main() {
 
     final initialDockWidth = state.dockWidth;
     final initialSidebarWidth = state.sidebarWidth;
-    expect(initialDockWidth, 78.0);
+    expect(initialDockWidth, 168.0);
     expect(initialSidebarWidth, 288.0);
 
     // Arrastar divisor da sidebar para a direita (+50px)

@@ -16,10 +16,8 @@ import '../../state/nix_state.dart';
 import '../onboarding/sovereign_onboarding_flow.dart';
 import '../design/nix_surfaces.dart';
 import '../design/nix_glass.dart';
-import '../design/nix_bilingual_label.dart';
 import '../dialogs/channel_settings_dialog.dart';
 import '../profile/pager_housing.dart';
-import '../profile/pager_wallpaper_layer.dart';
 import '../calls/call_room_view.dart';
 import '../chat/chat_view.dart';
 import '../chat/conversation_info_panel.dart';
@@ -36,6 +34,9 @@ import '../publications/publication_room_view.dart';
 import '../media/media_index_view.dart';
 import '../archive/archive_environment_view.dart';
 import '../downloads/torrent_downloads_stage.dart';
+import '../library/library_view.dart';
+import '../offgrid/offgrid_view.dart';
+import '../settings/settings_center.dart';
 import 'channels_sidebar.dart';
 import 'floating_workspace_bar.dart';
 import 'spaces_dock.dart';
@@ -405,6 +406,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         return Icons.downloading_rounded;
       case NixActiveArea.archive:
         return Icons.auto_stories_rounded;
+      case NixActiveArea.library:
+        return Icons.local_library_rounded;
+      case NixActiveArea.offGrid:
+        return Icons.sensors_rounded;
+      case NixActiveArea.settings:
+        return Icons.settings_rounded;
       case NixActiveArea.spaces:
         return channel.icon;
     }
@@ -426,6 +433,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         return 'Nix Downloads & Torrent Index';
       case NixActiveArea.archive:
         return 'Nix Archive';
+      case NixActiveArea.library:
+        return '04 Library // Acervo & Biblioteca';
+      case NixActiveArea.offGrid:
+        return '09 Off-Grid // Rede Mesh';
+      case NixActiveArea.settings:
+        return '10 Settings // Configurações';
       case NixActiveArea.spaces:
         return channel.name;
     }
@@ -452,6 +465,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     if (activeArea == NixActiveArea.archive) {
       return const NixArchiveEnvironmentView();
+    }
+    if (activeArea == NixActiveArea.library) {
+      return const NixLibraryView();
+    }
+    if (activeArea == NixActiveArea.offGrid) {
+      return const NixOffGridView();
+    }
+    if (activeArea == NixActiveArea.settings) {
+      return const SettingsCenter(fullScreen: true);
     }
 
     final stage = switch (channel.type) {
@@ -552,109 +574,168 @@ class _VaultUnlockPromptState extends State<_VaultUnlockPrompt> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
-        child: PagerHousing(
-          wallpaper: widget.nixState.settings.pagerWallpaperAcrossPages
-              ? PagerWallpaperLayer(state: widget.nixState, readable: true)
-              : null,
-          caseColor: widget.nixState.settings.pagerCaseColor,
-          lcdColor: widget.nixState.settings.pagerLcdColor,
-          reducedMotion: widget.nixState.settings.reducedMotion,
-          minDisplayHeight: 330,
-          nextLabel: 'Desbloquear o cofre',
-          onNext: _busy ? null : _unlock,
-          screen: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF000000),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: NixColors.accentPrimary.withValues(alpha: 0.8),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: NixColors.accentPrimary.withValues(alpha: 0.2),
+                  blurRadius: 24,
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const NixBilingualLabel(label: 'Desbloquear cofre', japanese: '金庫', style: TextStyle(
-                  fontFamily: pagerDisplayFont, fontSize: 18, color: pagerInk,
-                )),
-                const Divider(color: pagerRule),
-                PagerGuide(message: '> Digite sua frase-passe.', reducedMotion: widget.nixState.settings.reducedMotion),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _ctrl,
-            obscureText: true,
-            cursorColor: pagerInk,
-            onSubmitted: (_) => _unlock(),
-            style: const TextStyle(
-              color: pagerInk,
-              fontSize: 14,
-              letterSpacing: 2.0,
-              fontWeight: FontWeight.w600,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Frase-passe mestra ou PIN de coação',
-              errorText: _error,
-              filled: true,
-              fillColor: pagerInk.withValues(alpha: .06),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              labelStyle: TextStyle(
-                color: pagerInk.withValues(alpha: .85),
-                fontSize: 12.5,
-              ),
-              floatingLabelStyle: const TextStyle(
-                color: pagerInk,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-              errorStyle: const TextStyle(
-                color: Color(0xFFD32F2F),
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: pagerRule.withValues(alpha: .6), width: 1.2),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: pagerRule.withValues(alpha: .6), width: 1.2),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: pagerInk, width: 1.6),
-              ),
-              errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFD32F2F), width: 1.4),
-              ),
-              focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFD32F2F), width: 1.8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: _busy ? null : _unlock,
-            style: ElevatedButton.styleFrom(backgroundColor: pagerInk, foregroundColor: Color(widget.nixState.settings.pagerLcdColor.rgb)),
-            icon: _busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.vpn_key_outlined, size: 17),
-            label: const Text('Desbloquear & Montar SQLCipher'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _unlock(explicitPass: 'nix_device_open_vault_v1'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: pagerInk,
-              side: const BorderSide(color: pagerInk),
-            ),
-            icon: const Icon(Icons.lock_open_rounded, size: 16),
-            label: const Text('Entrar com Chave do Dispositivo (Sem Senha)', style: TextStyle(fontSize: 12)),
-          ),
-          const SizedBox(height: 10),
-          TextButton(
+                Center(
+                  child: Text(
+                    '''███╗   ██╗██╗██╗  ██╗\n████╗  ██║██║╚██╗██╔╝\n██╔██╗ ██║██║ ╚███╔╝ \n██║╚██╗██║██║ ██╔██╗ \n██║ ╚████║██║██╔╝ ██╗\n╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝''',
+                    style: TextStyle(
+                      color: NixColors.accentPrimary,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'COFRE LOCAL // AUTENTICAÇÃO SQLCIPHER (ARGON2ID)',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: NixColors.textPrimary,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '> Digite sua frase-passe mestra ou PIN de coação para derivar as chaves criptográficas.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: NixColors.textMuted,
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _ctrl,
+                  obscureText: true,
+                  cursorColor: NixColors.accentPrimary,
+                  onSubmitted: (_) => _unlock(),
+                  style: TextStyle(
+                    color: NixColors.textPrimary,
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    letterSpacing: 2.0,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Frase-passe mestra ou PIN de coação',
+                    errorText: _error,
+                    filled: true,
+                    fillColor: NixColors.surfaceInput,
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    labelStyle: TextStyle(
+                      color: NixColors.textMuted,
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                    floatingLabelStyle: TextStyle(
+                      color: NixColors.accentPrimary,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      borderSide: BorderSide(color: NixColors.surfaceBorder),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      borderSide: BorderSide(color: NixColors.surfaceBorder),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      borderSide: BorderSide(
+                        color: NixColors.accentPrimary.withValues(alpha: 0.9),
+                        width: 1.4,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: _busy ? null : _unlock,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: NixColors.accentPrimary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.vpn_key_outlined, size: 16),
+                  label: const Text(
+                    '[Desbloquear & Montar SQLCipher]',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _unlock(explicitPass: 'nix_device_open_vault_v1'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: NixColors.accentPrimary,
+                    side: BorderSide(
+                      color: NixColors.accentPrimary.withValues(alpha: 0.6),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  icon: const Icon(Icons.lock_open_rounded, size: 16),
+                  label: const Text(
+                    '[Entrar com Chave do Dispositivo (Sem Senha)]',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
             onPressed: _busy
                 ? null
                 : () async {
