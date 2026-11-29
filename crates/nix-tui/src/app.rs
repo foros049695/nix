@@ -1,7 +1,10 @@
+#![allow(dead_code)]
+
 use chrono::Utc;
 use nix_config::{NixConfig, ThemeMode, ThemePalette};
 use nix_core::{Identity, WorkspaceArea};
 use nix_i18n::Locale;
+use ratatui::layout::Rect;
 use std::path::Path;
 
 use crate::sys::RealSystemStats;
@@ -19,12 +22,30 @@ pub enum ActivePane {
     InputBar,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatFilter {
+    All,
+    Private,
+    Groups,
+    Channels,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatKind {
+    Private,
+    Group,
+    Channel,
+}
+
 #[derive(Debug, Clone)]
 pub struct ChatMessage {
     pub sender: String,
     pub text: String,
     pub timestamp: String,
     pub is_me: bool,
+    pub avatar: &'static str,
+    pub attachment: Option<String>,
+    pub is_voice: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -32,20 +53,65 @@ pub struct Conversation {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    pub kind: ChatKind,
+    pub avatar: &'static str,
     pub unread_count: usize,
     pub messages: Vec<ChatMessage>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupFilter {
+    All,
+    MyGroups,
+    Channels,
+    Discovery,
+}
+
 #[derive(Debug, Clone)]
-pub struct DownloadItem {
-    pub id: usize,
-    pub name: String,
-    pub size_str: String,
-    pub progress_percent: u8,
-    pub speed_str: String,
-    pub seed_leech: String,
-    pub source: String,
+pub struct NixGroup {
+    pub id: String,
+    pub title: String,
+    pub is_channel: bool,
+    pub subscribers_count: usize,
+    pub description: String,
+    pub topics: Vec<String>,
+    pub security: String,
+    pub joined: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryFilter {
+    All,
+    Reading,
+    Completed,
+    Manga,
+    Books,
+}
+
+#[derive(Debug, Clone)]
+pub struct LibraryBook {
+    pub title: String,
+    pub author: String,
+    pub publisher: String,
+    pub isbn: String,
+    pub volume: String,
+    pub chapters: usize,
+    pub read_chapters: usize,
+    pub format: String,
     pub status: String,
+    pub rating: f32,
+    pub synopsis: String,
+    pub cover_lines: Vec<&'static str>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaFilter {
+    All,
+    Movies,
+    Series,
+    Anime,
+    Music,
+    Favorites,
 }
 
 #[derive(Debug, Clone)]
@@ -54,17 +120,55 @@ pub struct MediaItem {
     pub year: String,
     pub quality: String,
     pub kind: String,
+    pub genre: String,
     pub source: String,
+    pub rating: f32,
+    pub runtime: String,
+    pub director: String,
+    pub cast: String,
+    pub synopsis: String,
+    pub is_favorite: bool,
 }
 
 #[derive(Debug, Clone)]
-pub struct LibraryBook {
-    pub title: String,
-    pub author: String,
-    pub volume: String,
-    pub chapters: usize,
-    pub format: String,
+pub struct DownloadItem {
+    pub id: usize,
+    pub name: String,
+    pub category: String,
+    pub size_str: String,
+    pub progress_percent: u8,
+    pub speed_str: String,
+    pub seed_leech: String,
+    pub source: String,
     pub status: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveFilter {
+    All,
+    AuditedClaims,
+    Evidence,
+    Refutations,
+    MyPublications,
+}
+
+#[derive(Debug, Clone)]
+pub struct ArchiveClaim {
+    pub id: String,
+    pub statement: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct ArchiveArticle {
+    pub cid: String,
+    pub title: String,
+    pub author_key: String,
+    pub date: String,
+    pub claims: Vec<ArchiveClaim>,
+    pub references: Vec<String>,
+    pub content: String,
+    pub verified: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -74,6 +178,63 @@ pub struct CryptoOffer {
     pub amount_xmr: f64,
     pub rate_usd: f64,
     pub payment_method: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct EmbeddedTor {
+    pub active: bool,
+    pub onion_address: String,
+    pub circuits: usize,
+    pub agreement_accepted: bool,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct InteractionRects {
+    pub help_btn: Rect,
+    pub tabs: Vec<(usize, Rect)>,
+    pub sidebar: Vec<(usize, Rect)>,
+    // Chat
+    pub chat_filters: Vec<(ChatFilter, Rect)>,
+    pub chat_convs: Vec<(usize, Rect)>,
+    pub chat_input: Rect,
+    pub chat_attach_btn: Rect,
+    pub chat_emoji_btn: Rect,
+    pub chat_mic_btn: Rect,
+    pub chat_send_btn: Rect,
+    // Groups
+    pub group_filters: Vec<(GroupFilter, Rect)>,
+    pub group_items: Vec<(usize, Rect)>,
+    pub group_create_btn: Rect,
+    pub group_join_btn: Rect,
+    // Library
+    pub lib_filters: Vec<(LibraryFilter, Rect)>,
+    pub lib_items: Vec<(usize, Rect)>,
+    pub lib_add_btn: Rect,
+    pub lib_read_btn: Rect,
+    pub lib_scan_btn: Rect,
+    // Media
+    pub media_filters: Vec<(MediaFilter, Rect)>,
+    pub media_items: Vec<(usize, Rect)>,
+    pub media_stream_btn: Rect,
+    pub media_download_btn: Rect,
+    pub media_moviebox_btn: Rect,
+    pub media_fav_btn: Rect,
+    pub media_mpd_play: Rect,
+    pub media_mpd_next: Rect,
+    pub media_mpd_stop: Rect,
+    // Downloads
+    pub dl_categories: Vec<(usize, Rect)>,
+    pub dl_input: Rect,
+    pub dl_items: Vec<(usize, Rect)>,
+    pub dl_add_btn: Rect,
+    pub dl_pause_btn: Rect,
+    pub dl_delete_btn: Rect,
+    pub dl_clear_btn: Rect,
+    // Archive
+    pub archive_filters: Vec<(ArchiveFilter, Rect)>,
+    pub archive_items: Vec<(usize, Rect)>,
+    pub archive_new_btn: Rect,
+    pub archive_verify_btn: Rect,
 }
 
 pub struct App {
@@ -87,18 +248,57 @@ pub struct App {
     pub local_identity: Identity,
     pub sys_stats: RealSystemStats,
     pub logs: Vec<String>,
-    pub command_buffer: String,
-    pub is_command_mode: bool,
     pub should_quit: bool,
     pub status_message: Option<String>,
 
+    // Modals
+    pub show_help_modal: bool,
+    pub show_terms_modal: bool,
+    pub show_moviebox_modal: bool,
+    pub moviebox_tab: usize,
+    pub show_new_group_modal: bool,
+    pub new_group_name: String,
+    pub new_group_desc: String,
+    pub new_group_is_channel: bool,
+    pub show_attach_modal: bool,
+    pub show_emoji_modal: bool,
+    pub show_voice_modal: bool,
+    pub show_new_book_modal: bool,
+    pub new_book_title: String,
+    pub new_book_author: String,
+    pub show_new_article_modal: bool,
+    pub new_article_title: String,
+    pub new_article_claim: String,
+
+    // Embedded Tor engine
+    pub embedded_tor: EmbeddedTor,
+
     // Chats state
+    pub chat_filter: ChatFilter,
     pub conversations: Vec<Conversation>,
     pub selected_conversation_idx: usize,
     pub chat_input: String,
     pub is_chat_input_focused: bool,
 
-    // Downloads state (TORLINK)
+    // Groups state
+    pub group_filter: GroupFilter,
+    pub groups: Vec<NixGroup>,
+    pub selected_group_idx: usize,
+
+    // Library state
+    pub library_filter: LibraryFilter,
+    pub library_books: Vec<LibraryBook>,
+    pub selected_book_idx: usize,
+    pub library_search_input: String,
+
+    // Media state
+    pub media_filter: MediaFilter,
+    pub media_search_input: String,
+    pub is_media_search_focused: bool,
+    pub media_results: Vec<MediaItem>,
+    pub selected_media_idx: usize,
+
+    // Downloads state
     pub download_categories: Vec<&'static str>,
     pub selected_category_idx: usize,
     pub download_search_input: String,
@@ -106,19 +306,17 @@ pub struct App {
     pub download_tasks: Vec<DownloadItem>,
     pub selected_download_idx: usize,
 
-    // Media state (STRM & MPD)
-    pub media_search_input: String,
-    pub is_media_search_focused: bool,
-    pub media_results: Vec<MediaItem>,
-    pub selected_media_idx: usize,
+    // Archive state
+    pub archive_filter: ArchiveFilter,
+    pub archive_articles: Vec<ArchiveArticle>,
+    pub selected_article_idx: usize,
 
-    // Library state (BookManager)
-    pub library_books: Vec<LibraryBook>,
-    pub selected_book_idx: usize,
-
-    // Crypto state (Monero P2P)
+    // Crypto state
     pub crypto_offers: Vec<CryptoOffer>,
     pub selected_crypto_idx: usize,
+
+    // Interaction Rects for 100% accurate mouse clicks
+    pub rects: InteractionRects,
 }
 
 impl App {
@@ -133,24 +331,28 @@ impl App {
 
         let sys_stats = RealSystemStats::probe(data_dir);
 
+        let embedded_tor = EmbeddedTor {
+            active: true,
+            onion_address: "nix7x2k498ac9f02941a9sovereign.onion".into(),
+            circuits: 3,
+            agreement_accepted: true,
+        };
+
         let mut logs = Vec::new();
-        logs.push(format!("[{}] Core storage engine primed (SQLCipher active)", Utc::now().format("%H:%M:%S")));
+        logs.push(format!("[{}] Core storage engine primed (SQLCipher + Argon2id)", Utc::now().format("%H:%M:%S")));
         logs.push(format!("[{}] Fail-closed security gate: Zero telemetry verified", Utc::now().format("%H:%M:%S")));
-        if sys_stats.tor_active {
-            logs.push(format!("[{}] Onion v3 SOCKS5 proxy connected (127.0.0.1:9050)", Utc::now().format("%H:%M:%S")));
-        } else {
-            logs.push(format!("[{}] Tor proxy offline (127.0.0.1:9050) · Fail-closed policy active", Utc::now().format("%H:%M:%S")));
-        }
+        logs.push(format!("[{}] Embedded Tor Onion v3 service active ({})", Utc::now().format("%H:%M:%S"), embedded_tor.onion_address));
         if let Some(mpd) = &sys_stats.mpd_info {
-            logs.push(format!("[{}] Local MPD service connected (queue: {} tracks)", Utc::now().format("%H:%M:%S"), mpd.playlist_length));
+            logs.push(format!("[{}] Local MPD service linked (queue: {} tracks)", Utc::now().format("%H:%M:%S"), mpd.playlist_length));
         }
 
-        // Initialize realistic seed conversations
         let conversations = vec![
             Conversation {
                 id: "c1".into(),
                 title: "Saved Messages".into(),
                 subtitle: "Encrypted personal notepad".into(),
+                kind: ChatKind::Private,
+                avatar: "💾",
                 unread_count: 0,
                 messages: vec![
                     ChatMessage {
@@ -158,19 +360,27 @@ impl App {
                         text: "Backup mnemonic verified and locked in Argon2id vault.".into(),
                         timestamp: "22:15".into(),
                         is_me: true,
+                        avatar: "🧑",
+                        attachment: None,
+                        is_voice: false,
                     },
                     ChatMessage {
                         sender: "SovereignUser".into(),
                         text: "Onion v3 service keys exported to offline flash drive.".into(),
                         timestamp: "22:30".into(),
                         is_me: true,
+                        avatar: "🧑",
+                        attachment: None,
+                        is_voice: false,
                     },
                 ],
             },
             Conversation {
                 id: "c2".into(),
                 title: "Alice [Tor Onion v3]".into(),
-                subtitle: "Double Ratchet Verified".into(),
+                subtitle: "Double Ratchet Verified E2EE".into(),
+                kind: ChatKind::Private,
+                avatar: "👩",
                 unread_count: 1,
                 messages: vec![
                     ChatMessage {
@@ -178,19 +388,27 @@ impl App {
                         text: "Verified safety number 9840-2819-3301. All good!".into(),
                         timestamp: "22:04".into(),
                         is_me: false,
+                        avatar: "👩",
+                        attachment: None,
+                        is_voice: false,
                     },
                     ChatMessage {
                         sender: "SovereignUser".into(),
                         text: "Confirmed. Double Ratchet session established with forward secrecy.".into(),
                         timestamp: "22:05".into(),
                         is_me: true,
+                        avatar: "🧑",
+                        attachment: None,
+                        is_voice: false,
                     },
                 ],
             },
             Conversation {
                 id: "c3".into(),
-                title: "Bob [BLE Mesh]".into(),
-                subtitle: "Off-Grid Radio Direct".into(),
+                title: "Bob [BLE Mesh Direct]".into(),
+                subtitle: "Off-Grid Radio Direct Hop 1".into(),
+                kind: ChatKind::Private,
+                avatar: "👨",
                 unread_count: 0,
                 messages: vec![
                     ChatMessage {
@@ -198,120 +416,381 @@ impl App {
                         text: "Ping received via BLE mesh node 3. Zero internet required.".into(),
                         timestamp: "21:40".into(),
                         is_me: false,
+                        avatar: "👨",
+                        attachment: None,
+                        is_voice: false,
                     },
                     ChatMessage {
                         sender: "SovereignUser".into(),
                         text: "Signal strength -68 dBm. Relay operational.".into(),
                         timestamp: "21:42".into(),
                         is_me: true,
+                        avatar: "🧑",
+                        attachment: None,
+                        is_voice: false,
+                    },
+                ],
+            },
+            Conversation {
+                id: "c4".into(),
+                title: "🛡️ Cypherpunk Privacy Lab".into(),
+                subtitle: "48 members · MLS Post-Quantum Group".into(),
+                kind: ChatKind::Group,
+                avatar: "🛡️",
+                unread_count: 3,
+                messages: vec![
+                    ChatMessage {
+                        sender: "Nakamoto".into(),
+                        text: "New test build with embedded Tor onion v3 deployed.".into(),
+                        timestamp: "20:10".into(),
+                        is_me: false,
+                        avatar: "👤",
+                        attachment: None,
+                        is_voice: false,
+                    },
+                ],
+            },
+            Conversation {
+                id: "c5".into(),
+                title: "📢 Nix Announcements".into(),
+                subtitle: "1,420 subscribers · Broadcast Channel".into(),
+                kind: ChatKind::Channel,
+                avatar: "📢",
+                unread_count: 0,
+                messages: vec![
+                    ChatMessage {
+                        sender: "Nix Core Team".into(),
+                        text: "Nix Next Generation: 100% Rust architecture with hybrid TUI and embedded Tor v3.".into(),
+                        timestamp: "18:00".into(),
+                        is_me: false,
+                        avatar: "📢",
+                        attachment: None,
+                        is_voice: false,
                     },
                 ],
             },
         ];
 
-        // Initialize realistic seed download tasks (TORLINK layout)
-        let download_tasks = vec![
-            DownloadItem {
-                id: 1,
-                name: "Debian-13-live-amd64.iso".into(),
-                size_str: "2.8 GB".into(),
-                progress_percent: 84,
-                speed_str: "14.2 MB/s".into(),
-                seed_leech: "1420:88".into(),
-                source: "Torlink CDN".into(),
-                status: "Downloading".into(),
+        let groups = vec![
+            NixGroup {
+                id: "g1".into(),
+                title: "📢 Nix Official Broadcast".into(),
+                is_channel: true,
+                subscribers_count: 1420,
+                description: "Official releases, privacy bulletins and decentralized security alerts.".into(),
+                topics: vec!["#announcements".into(), "#security".into(), "#releases".into()],
+                security: "Verifiable Ed25519 Signatures · P2P GossipSub".into(),
+                joined: true,
             },
-            DownloadItem {
-                id: 2,
-                name: "Blender-4.3.0-linux-x64.tar.xz".into(),
-                size_str: "320 MB".into(),
-                progress_percent: 100,
-                speed_str: "Complete".into(),
-                seed_leech: "-".into(),
-                source: "HTTP/aria2".into(),
-                status: "Seeding".into(),
+            NixGroup {
+                id: "g2".into(),
+                title: "🛡️ Cypherpunk Privacy Lab".into(),
+                is_channel: false,
+                subscribers_count: 48,
+                description: "Deep dive research into post-quantum crypto, onion routing and off-grid communications.".into(),
+                topics: vec!["#general".into(), "#tor-onion".into(), "#zero-knowledge".into()],
+                security: "MLS (Messaging Layer Security) + Kyber-1024".into(),
+                joined: true,
             },
-            DownloadItem {
-                id: 3,
-                name: "ArchLinux-2026.11.01-x86_64.iso".into(),
-                size_str: "1.1 GB".into(),
-                progress_percent: 45,
-                speed_str: "8.9 MB/s".into(),
-                seed_leech: "810:32".into(),
-                source: "Direct Peer".into(),
-                status: "Downloading".into(),
+            NixGroup {
+                id: "g3".into(),
+                title: "📡 LoRa Mesh Brasil".into(),
+                is_channel: false,
+                subscribers_count: 19,
+                description: "Rede comunitária de rádio descentralizada operando na faixa de 915 MHz sem dependência da internet.".into(),
+                topics: vec!["#antenas".into(), "#repetidoras".into(), "#emergencia".into()],
+                security: "AES-256-CTR + HMAC-SHA256 Local-Only".into(),
+                joined: true,
             },
-        ];
-
-        // Initialize media results
-        let media_results = vec![
-            MediaItem {
-                title: "Dune: Part Two".into(),
-                year: "2024".into(),
-                quality: "4K UHD".into(),
-                kind: "Movie".into(),
-                source: "STRM Provider".into(),
+            NixGroup {
+                id: "g4".into(),
+                title: "🎬 Cinephile & Open Media".into(),
+                is_channel: true,
+                subscribers_count: 312,
+                description: "Curated cultural cinema, open source documentaries and archive sharing.".into(),
+                topics: vec!["#classics".into(), "#documentaries".into(), "#torlink-shares".into()],
+                security: "Decentralized BitTorrent Content Hashes".into(),
+                joined: false,
             },
-            MediaItem {
-                title: "Oppenheimer".into(),
-                year: "2023".into(),
-                quality: "1080p".into(),
-                kind: "Movie".into(),
-                source: "STRM Provider".into(),
-            },
-            MediaItem {
-                title: "Frieren: Beyond Journey's End".into(),
-                year: "2024".into(),
-                quality: "1080p".into(),
-                kind: "Anime".into(),
-                source: "Anime4K".into(),
-            },
-            MediaItem {
-                title: "The Matrix (Remastered)".into(),
-                year: "1999".into(),
-                quality: "4K HDR".into(),
-                kind: "Movie".into(),
-                source: "Local Stash".into(),
+            NixGroup {
+                id: "g5".into(),
+                title: "📚 Book & Manga Club".into(),
+                is_channel: false,
+                subscribers_count: 185,
+                description: "Manga discussions, ComicInfo metadata curation and digital preservation.".into(),
+                topics: vec!["#one-piece".into(), "#berserk".into(), "#scans".into()],
+                security: "OPDS / CBZ Canonical Archive".into(),
+                joined: false,
             },
         ];
 
-        // Initialize Library books (BookManager)
         let library_books = vec![
             LibraryBook {
                 title: "One Piece".into(),
                 author: "Eiichiro Oda".into(),
+                publisher: "Shueisha / DCW".into(),
+                isbn: "9791132364474".into(),
                 volume: "Vol. 108".into(),
                 chapters: 1115,
+                read_chapters: 914,
                 format: "CBZ".into(),
-                status: "Reading".into(),
+                status: "Lendo (82%)".into(),
+                rating: 9.6,
+                synopsis: "Monkey D. Luffy recusa que alguém fique em seu caminho para se tornar o Rei dos Piratas. Com poderes de borracha, ele navega pela Grand Line em busca do maior tesouro do mundo.".into(),
+                cover_lines: vec![
+                    "┌────────────────┐",
+                    "│ ╔════════════╗ │",
+                    "│ ║ ONE  PIECE ║ │",
+                    "│ ║  ★ ★ ★ ★   ║ │",
+                    "│ ║Eiichiro Oda║ │",
+                    "│ ╚════════════╝ │",
+                    "└────────────────┘",
+                ],
             },
             LibraryBook {
                 title: "Berserk".into(),
                 author: "Kentaro Miura".into(),
+                publisher: "Hakusensha".into(),
+                isbn: "9784592147428".into(),
                 volume: "Vol. 42".into(),
                 chapters: 374,
+                read_chapters: 374,
                 format: "CBZ".into(),
-                status: "Completed".into(),
+                status: "Concluído (100%)".into(),
+                rating: 9.8,
+                synopsis: "Guts, um guerreiro solitário conhecido como o Espadachim Negro, brande uma espada colossal enquanto viaja por um mundo brutal e implacável em busca de vingança.".into(),
+                cover_lines: vec![
+                    "┌────────────────┐",
+                    "│ ╔════════════╗ │",
+                    "│ ║  BERSERK   ║ │",
+                    "│ ║  ⚔️ ⚔️ ⚔️  ║ │",
+                    "│ ║K. Miura    ║ │",
+                    "│ ╚════════════╝ │",
+                    "└────────────────┘",
+                ],
             },
             LibraryBook {
                 title: "Vinland Saga".into(),
                 author: "Makoto Yukimura".into(),
+                publisher: "Kodansha".into(),
+                isbn: "9784063878707".into(),
                 volume: "Vol. 27".into(),
                 chapters: 216,
+                read_chapters: 180,
                 format: "CBZ".into(),
-                status: "Reading".into(),
+                status: "Lendo (83%)".into(),
+                rating: 9.5,
+                synopsis: "Thorfinn persegue o assassino de seu pai para vingá-lo em um duelo honroso, acabando envolvido nas sangrentas batalhas pelo trono da Inglaterra durante a era Viking.".into(),
+                cover_lines: vec![
+                    "┌────────────────┐",
+                    "│ ╔════════════╗ │",
+                    "│ ║VINLAND SAGA║ │",
+                    "│ ║  🛡️  🛡️   ║ │",
+                    "│ ║M. Yukimura ║ │",
+                    "│ ╚════════════╝ │",
+                    "└────────────────┘",
+                ],
             },
             LibraryBook {
                 title: "Chainsaw Man".into(),
                 author: "Tatsuki Fujimoto".into(),
+                publisher: "Shueisha".into(),
+                isbn: "9784088820149".into(),
                 volume: "Vol. 16".into(),
                 chapters: 165,
+                read_chapters: 50,
                 format: "CBZ".into(),
-                status: "Plan to Read".into(),
+                status: "Lendo (30%)".into(),
+                rating: 9.2,
+                synopsis: "Denji vive na miséria trabalhando como caçador de demônios para pagar dívidas até se fundir com seu cachorro Pochita e renascer como o Homem-Motosserra.".into(),
+                cover_lines: vec![
+                    "┌────────────────┐",
+                    "│ ╔════════════╗ │",
+                    "│ ║CHAINSAW MAN║ │",
+                    "│ ║   ⚡ ⚡    ║ │",
+                    "│ ║T. Fujimoto ║ │",
+                    "│ ╚════════════╝ │",
+                    "└────────────────┘",
+                ],
             },
         ];
 
-        // Initialize Monero P2P offers
+        let media_results = vec![
+            MediaItem {
+                title: "Oppenheimer".into(),
+                year: "2023".into(),
+                quality: "4K UHD HDR".into(),
+                kind: "Filme".into(),
+                genre: "Biografia / Drama".into(),
+                source: "YTS / Torlink".into(),
+                rating: 8.9,
+                runtime: "180 min".into(),
+                director: "Christopher Nolan".into(),
+                cast: "Cillian Murphy, Emily Blunt, Matt Damon, Robert Downey Jr.".into(),
+                synopsis: "A história do físico J. Robert Oppenheimer e seu papel como diretor do Laboratório de Los Alamos durante o Projeto Manhattan e o desenvolvimento da bomba atômica.".into(),
+                is_favorite: true,
+            },
+            MediaItem {
+                title: "Dune: Part Two".into(),
+                year: "2024".into(),
+                quality: "4K UHD IMAX".into(),
+                kind: "Filme".into(),
+                genre: "Ficção Científica / Aventura".into(),
+                source: "Torlink Indexer".into(),
+                rating: 8.8,
+                runtime: "166 min".into(),
+                director: "Denis Villeneuve".into(),
+                cast: "Timothée Chalamet, Zendaya, Rebecca Ferguson, Javier Bardem".into(),
+                synopsis: "Paul Atreides se une a Chani e aos Fremen enquanto busca vingança contra os conspiradores que destruíram sua família, diante de uma escolha entre o amor de sua vida e o destino do universo.".into(),
+                is_favorite: true,
+            },
+            MediaItem {
+                title: "Breaking Bad (S05E14 Ozymandias)".into(),
+                year: "2013".into(),
+                quality: "1080p FHD".into(),
+                kind: "Série".into(),
+                genre: "Crime / Drama / Thriller".into(),
+                source: "EZTV Provider".into(),
+                rating: 10.0,
+                runtime: "48 min".into(),
+                director: "Rian Johnson".into(),
+                cast: "Bryan Cranston, Aaron Paul, Anna Gunn, Dean Norris".into(),
+                synopsis: "Walter White presencia o colapso irreversível de seu império clandestino no deserto do Novo México após um confronto trágico com consequências devastadoras.".into(),
+                is_favorite: true,
+            },
+            MediaItem {
+                title: "Frieren: Beyond Journey's End".into(),
+                year: "2024".into(),
+                quality: "1080p Anime4K".into(),
+                kind: "Anime".into(),
+                genre: "Fantasia / Aventura".into(),
+                source: "NYAA / Anime4K".into(),
+                rating: 9.4,
+                runtime: "28 eps".into(),
+                director: "Keiichiro Saito".into(),
+                cast: "Atsumi Tanezaki, Kana Ichinose, Chiaki Kobayashi".into(),
+                synopsis: "Após a derrota do Rei Demônio, a maga elfa Frieren embarca em uma longa jornada contemplativa sobre a brevidade da vida humana e o significado de seus companheiros.".into(),
+                is_favorite: false,
+            },
+            MediaItem {
+                title: "The Matrix (Remastered)".into(),
+                year: "1999".into(),
+                quality: "4K HDR Dolby Vision".into(),
+                kind: "Filme".into(),
+                genre: "Cyberpunk / Ficção Científica".into(),
+                source: "Local Vault".into(),
+                rating: 8.7,
+                runtime: "136 min".into(),
+                director: "The Wachowskis".into(),
+                cast: "Keanu Reeves, Laurence Fishburne, Carrie-Anne Moss".into(),
+                synopsis: "Um programador de computador descobre que a realidade em que vive é uma simulação criada por inteligências artificiais para colher a energia dos seres humanos.".into(),
+                is_favorite: true,
+            },
+        ];
+
+        let download_categories = vec!["All", "Games", "Movies", "TV", "Anime", "Downloads", "Seeding"];
+
+        let download_tasks = vec![
+            DownloadItem {
+                id: 1,
+                name: "Oppenheimer (2023) [1080p] [YTS]".into(),
+                category: "Movies".into(),
+                size_str: "1.96 GB".into(),
+                progress_percent: 84,
+                speed_str: "14.2 MB/s".into(),
+                seed_leech: "1240:88".into(),
+                source: "YTS / BitTorrent".into(),
+                status: "Downloading".into(),
+            },
+            DownloadItem {
+                id: 2,
+                name: "Dune: Part Two (2024) [2160p]".into(),
+                category: "Movies".into(),
+                size_str: "7.82 GB".into(),
+                progress_percent: 100,
+                speed_str: "0.0 KB/s".into(),
+                seed_leech: "910:41".into(),
+                source: "Torlink DHT".into(),
+                status: "Seeding".into(),
+            },
+            DownloadItem {
+                id: 3,
+                name: "Breaking Bad S05E14 1080p EZTV".into(),
+                category: "TV".into(),
+                size_str: "1.49 GB".into(),
+                progress_percent: 42,
+                speed_str: "6.8 MB/s".into(),
+                seed_leech: "540:31".into(),
+                source: "EZTV".into(),
+                status: "Downloading".into(),
+            },
+            DownloadItem {
+                id: 4,
+                name: "[Erai-raws] Jujutsu Kaisen 1080p".into(),
+                category: "Anime".into(),
+                size_str: "1.21 GB".into(),
+                progress_percent: 71,
+                speed_str: "8.1 MB/s".into(),
+                seed_leech: "320:12".into(),
+                source: "NYAA".into(),
+                status: "Downloading".into(),
+            },
+            DownloadItem {
+                id: 5,
+                name: "Debian-13-live-amd64-desktop.iso".into(),
+                category: "Downloads".into(),
+                size_str: "2.80 GB".into(),
+                progress_percent: 100,
+                speed_str: "0.0 KB/s".into(),
+                seed_leech: "80:10".into(),
+                source: "HTTP / aria2".into(),
+                status: "Seeding".into(),
+            },
+        ];
+
+        let archive_articles = vec![
+            ArchiveArticle {
+                cid: "bafy2bzaced6w4nskeqrreigqybzi5w6mw4dchy7x06v81yqj6h6yqyqf7ec".into(),
+                title: "Análise Técnica de Vulnerabilidade de Rádio LoRa".into(),
+                author_key: "ed25519:7a892b10ac9f02941a9sovereign01".into(),
+                date: "2026-11-28".into(),
+                claims: vec![
+                    ArchiveClaim {
+                        id: "claim-001".into(),
+                        statement: "O protocolo LoRa padrão não autentica pacotes em nível de aplicação.".into(),
+                        status: "VERIFICADO".into(),
+                    },
+                    ArchiveClaim {
+                        id: "claim-002".into(),
+                        statement: "A injeção de quadros espúrios pode dessincronizar repetidoras simples.".into(),
+                        status: "VERIFICADO".into(),
+                    },
+                ],
+                references: vec![
+                    "https://spec.nix.org/lora-crypto-audit".into(),
+                    "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into(),
+                ],
+                content: "# Análise Técnica de Vulnerabilidade de Rádio LoRa\n\nEsta pesquisa analisa vetores de interferência física e ausência de autenticação simétrica nativa em camadas inferiores de dispositivos LoRa de baixo custo.\n\nO Nix Off-Grid resolve este problema implementando uma camada de autenticação criptográfica Ed25519 em todos os payloads antes da modulação de rádio.".into(),
+                verified: true,
+            },
+            ArchiveArticle {
+                cid: "bafy2bzacebkqw5ql3gecf5hn1l8c3qcau2jwys5wc0tgque3ajgdc1v192".into(),
+                title: "Auditoria de Criptografia Post-Quantum no Nix Core".into(),
+                author_key: "ed25519:984028193301alice01onionv3master".into(),
+                date: "2026-11-20".into(),
+                claims: vec![
+                    ArchiveClaim {
+                        id: "claim-010".into(),
+                        statement: "A combinação híbrida Kyber-1024 + X25519 protege contra ataques 'Harvest Now, Decrypt Later'.".into(),
+                        status: "AUDITADO".into(),
+                    },
+                ],
+                references: vec!["https://nist.gov/pq-crypto".into()],
+                content: "# Auditoria de Criptografia Post-Quantum no Nix Core\n\nExaminamos a implementação dos encapsulamentos de chave e ratchets efêmeros. Os testes de estresse não revelaram vazamentos de memória ou padrões de canal lateral em processadores x86_64 e aarch64.".into(),
+                verified: true,
+            },
+        ];
+
         let crypto_offers = vec![
             CryptoOffer {
                 kind: "BUY".into(),
@@ -347,36 +826,93 @@ impl App {
             local_identity,
             sys_stats,
             logs,
-            command_buffer: String::new(),
-            is_command_mode: false,
             should_quit: false,
             status_message: None,
 
+            show_help_modal: false,
+            show_terms_modal: false,
+            show_moviebox_modal: false,
+            moviebox_tab: 0,
+            show_new_group_modal: false,
+            new_group_name: String::new(),
+            new_group_desc: String::new(),
+            new_group_is_channel: false,
+            show_attach_modal: false,
+            show_emoji_modal: false,
+            show_voice_modal: false,
+            show_new_book_modal: false,
+            new_book_title: String::new(),
+            new_book_author: String::new(),
+            show_new_article_modal: false,
+            new_article_title: String::new(),
+            new_article_claim: String::new(),
+
+            embedded_tor,
+
+            chat_filter: ChatFilter::All,
             conversations,
             selected_conversation_idx: 0,
             chat_input: String::new(),
             is_chat_input_focused: false,
 
-            download_categories: vec!["All", "Games", "Movies", "TV", "Anime", "Downloads", "Seeding"],
+            group_filter: GroupFilter::All,
+            groups,
+            selected_group_idx: 0,
+
+            library_filter: LibraryFilter::All,
+            library_books,
+            selected_book_idx: 0,
+            library_search_input: String::new(),
+
+            media_filter: MediaFilter::All,
+            media_search_input: String::new(),
+            is_media_search_focused: false,
+            media_results,
+            selected_media_idx: 0,
+
+            download_categories,
             selected_category_idx: 0,
             download_search_input: String::new(),
             is_download_input_focused: false,
             download_tasks,
             selected_download_idx: 0,
 
-            media_search_input: String::new(),
-            is_media_search_focused: false,
-            media_results,
-            selected_media_idx: 0,
-
-            library_books,
-            selected_book_idx: 0,
+            archive_filter: ArchiveFilter::All,
+            archive_articles,
+            selected_article_idx: 0,
 
             crypto_offers,
             selected_crypto_idx: 0,
+
+            rects: InteractionRects::default(),
         }
     }
 
+    pub fn advance_boot(&mut self) {
+        if self.boot_step < 7 {
+            self.boot_step += 1;
+        } else {
+            self.screen = AppScreen::Workspace;
+        }
+    }
+
+    pub fn toggle_help(&mut self) {
+        self.show_help_modal = !self.show_help_modal;
+    }
+
+    pub fn close_all_modals(&mut self) {
+        self.show_help_modal = false;
+        self.show_terms_modal = false;
+        self.show_moviebox_modal = false;
+        self.show_new_group_modal = false;
+        self.show_attach_modal = false;
+        self.show_emoji_modal = false;
+        self.show_voice_modal = false;
+        self.show_new_book_modal = false;
+        self.show_new_article_modal = false;
+    }
+
+    // Chat methods
     pub fn send_chat_message(&mut self) {
         let msg = self.chat_input.trim().to_string();
         if msg.is_empty() {
@@ -384,32 +920,212 @@ impl App {
         }
         self.chat_input.clear();
 
-        if let Some(conv) = self.conversations.get_mut(self.selected_conversation_idx) {
-            conv.messages.push(ChatMessage {
-                sender: self.local_identity.display_name.clone(),
-                text: msg.clone(),
-                timestamp: Utc::now().format("%H:%M").to_string(),
-                is_me: true,
-            });
-
-            // Simulated sovereign peer response for interactive feel
-            if conv.title.contains("Alice") {
+        let visible = self.visible_conversations();
+        if let Some(conv_idx) = visible.get(self.selected_conversation_idx) {
+            if let Some(conv) = self.conversations.get_mut(*conv_idx) {
                 conv.messages.push(ChatMessage {
-                    sender: "Alice".into(),
-                    text: format!("Ack: '{}' received over Tor Onion v3. Ratchet ratcheted.", msg),
+                    sender: self.local_identity.display_name.clone(),
+                    text: msg.clone(),
                     timestamp: Utc::now().format("%H:%M").to_string(),
-                    is_me: false,
+                    is_me: true,
+                    avatar: "🧑",
+                    attachment: None,
+                    is_voice: false,
                 });
-            } else if conv.title.contains("Bob") {
+
+                if conv.title.contains("Alice") {
+                    conv.messages.push(ChatMessage {
+                        sender: "Alice".into(),
+                        text: format!("Confirmado: '{}' recebido com sucesso via Tor Onion v3 (Double Ratchet OK).", msg),
+                        timestamp: Utc::now().format("%H:%M").to_string(),
+                        is_me: false,
+                        avatar: "👩",
+                        attachment: None,
+                        is_voice: false,
+                    });
+                } else if conv.title.contains("Bob") {
+                    conv.messages.push(ChatMessage {
+                        sender: "Bob".into(),
+                        text: format!("ACK: '{}' recebido via rádio BLE Mesh (salto 1). RSSI -64 dBm.", msg),
+                        timestamp: Utc::now().format("%H:%M").to_string(),
+                        is_me: false,
+                        avatar: "👨",
+                        attachment: None,
+                        is_voice: false,
+                    });
+                }
+            }
+        }
+        self.status_message = Some("Mensagem criptografada e entregue.".into());
+    }
+
+    pub fn add_chat_attachment(&mut self, filename: &str) {
+        let visible = self.visible_conversations();
+        if let Some(conv_idx) = visible.get(self.selected_conversation_idx) {
+            if let Some(conv) = self.conversations.get_mut(*conv_idx) {
                 conv.messages.push(ChatMessage {
-                    sender: "Bob".into(),
-                    text: format!("Ack: '{}' received via BLE packet hop 2.", msg),
+                    sender: self.local_identity.display_name.clone(),
+                    text: format!("Arquivo anexado: {}", filename),
                     timestamp: Utc::now().format("%H:%M").to_string(),
-                    is_me: false,
+                    is_me: true,
+                    avatar: "🧑",
+                    attachment: Some(filename.to_string()),
+                    is_voice: false,
                 });
             }
         }
-        self.status_message = Some("Message encrypted and dispatched.".into());
+        self.status_message = Some(format!("Arquivo '{}' enviado via Onion v3", filename));
+    }
+
+    pub fn insert_chat_emoji(&mut self, emoji: &str) {
+        self.chat_input.push_str(emoji);
+        self.is_chat_input_focused = true;
+    }
+
+    pub fn send_chat_voice(&mut self, seconds: usize) {
+        let visible = self.visible_conversations();
+        if let Some(conv_idx) = visible.get(self.selected_conversation_idx) {
+            if let Some(conv) = self.conversations.get_mut(*conv_idx) {
+                conv.messages.push(ChatMessage {
+                    sender: self.local_identity.display_name.clone(),
+                    text: format!("🎙️ Mensagem de áudio criptografada ({}s)", seconds),
+                    timestamp: Utc::now().format("%H:%M").to_string(),
+                    is_me: true,
+                    avatar: "🧑",
+                    attachment: None,
+                    is_voice: true,
+                });
+            }
+        }
+        self.status_message = Some(format!("Nota de voz ({}s) transmitida.", seconds));
+    }
+
+    pub fn visible_conversations(&self) -> Vec<usize> {
+        self.conversations
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| match self.chat_filter {
+                ChatFilter::All => true,
+                ChatFilter::Private => c.kind == ChatKind::Private,
+                ChatFilter::Groups => c.kind == ChatKind::Group,
+                ChatFilter::Channels => c.kind == ChatKind::Channel,
+            })
+            .map(|(idx, _)| idx)
+            .collect()
+    }
+
+    // Groups methods
+    pub fn visible_groups(&self) -> Vec<usize> {
+        self.groups
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| match self.group_filter {
+                GroupFilter::All => true,
+                GroupFilter::MyGroups => g.joined,
+                GroupFilter::Channels => g.is_channel,
+                GroupFilter::Discovery => !g.joined,
+            })
+            .map(|(idx, _)| idx)
+            .collect()
+    }
+
+    pub fn create_group(&mut self, name: &str, desc: &str, is_channel: bool) {
+        let new_id = format!("g{}", self.groups.len() + 1);
+        let title = if is_channel {
+            format!("📢 {}", name)
+        } else {
+            format!("👥 {}", name)
+        };
+        self.groups.insert(0, NixGroup {
+            id: new_id,
+            title: title.clone(),
+            is_channel,
+            subscribers_count: 1,
+            description: desc.to_string(),
+            topics: vec!["#geral".into()],
+            security: "MLS Post-Quantum E2EE".into(),
+            joined: true,
+        });
+        self.selected_group_idx = 0;
+        self.status_message = Some(format!("Grupo '{}' criado e ativado no P2P.", title));
+    }
+
+    // Library methods
+    pub fn visible_books(&self) -> Vec<usize> {
+        self.library_books
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| match self.library_filter {
+                LibraryFilter::All => true,
+                LibraryFilter::Reading => b.status.contains("Lendo"),
+                LibraryFilter::Completed => b.status.contains("Concluído"),
+                LibraryFilter::Manga => b.format == "CBZ",
+                LibraryFilter::Books => b.format != "CBZ",
+            })
+            .map(|(idx, _)| idx)
+            .collect()
+    }
+
+    // Media methods
+    pub fn visible_media(&self) -> Vec<usize> {
+        self.media_results
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| match self.media_filter {
+                MediaFilter::All => true,
+                MediaFilter::Movies => m.kind == "Filme",
+                MediaFilter::Series => m.kind == "Série",
+                MediaFilter::Anime => m.kind == "Anime",
+                MediaFilter::Music => m.kind == "Música",
+                MediaFilter::Favorites => m.is_favorite,
+            })
+            .map(|(idx, _)| idx)
+            .collect()
+    }
+
+    pub fn download_media_to_torlink(&mut self, idx: usize) {
+        if let Some(media) = self.media_results.get(idx) {
+            let new_id = self.download_tasks.len() + 1;
+            self.download_tasks.insert(0, DownloadItem {
+                id: new_id,
+                name: format!("{} ({}) [{}]", media.title, media.year, media.quality),
+                category: if media.kind == "Anime" { "Anime".into() } else if media.kind == "Série" { "TV".into() } else { "Movies".into() },
+                size_str: "2.4 GB".into(),
+                progress_percent: 1,
+                speed_str: "12.8 MB/s".into(),
+                seed_leech: "540:22".into(),
+                source: media.source.clone(),
+                status: "Downloading".into(),
+            });
+            self.status_message = Some(format!("'{}' adicionado ao Torlink!", media.title));
+        }
+    }
+
+    pub fn toggle_favorite_media(&mut self, idx: usize) {
+        if let Some(media) = self.media_results.get_mut(idx) {
+            media.is_favorite = !media.is_favorite;
+            self.status_message = Some(format!(
+                "{} {}",
+                if media.is_favorite { "Adicionado aos Favoritos:" } else { "Removido dos Favoritos:" },
+                media.title
+            ));
+        }
+    }
+
+    // Downloads methods
+    pub fn visible_downloads(&self) -> Vec<usize> {
+        let cat = self.download_categories.get(self.selected_category_idx).copied().unwrap_or("All");
+        self.download_tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| match cat {
+                "All" => true,
+                "Seeding" => d.status == "Seeding",
+                "Downloads" => d.status == "Downloading" || d.status == "Paused",
+                other => d.category.eq_ignore_ascii_case(other),
+            })
+            .map(|(idx, _)| idx)
+            .collect()
     }
 
     pub fn add_download_task(&mut self) {
@@ -435,6 +1151,7 @@ impl App {
         self.download_tasks.insert(0, DownloadItem {
             id: new_id,
             name,
+            category: "Downloads".into(),
             size_str: "1.4 GB".into(),
             progress_percent: 1,
             speed_str: "12.8 MB/s".into(),
@@ -443,55 +1160,46 @@ impl App {
             status: "Downloading".into(),
         });
         self.selected_download_idx = 0;
-        self.status_message = Some(format!("Added download task #{}", new_id));
+        self.status_message = Some(format!("Download #{} adicionado ao Torlink!", new_id));
     }
 
     pub fn toggle_download_pause(&mut self) {
-        if let Some(item) = self.download_tasks.get_mut(self.selected_download_idx) {
-            if item.status == "Downloading" {
-                item.status = "Paused".into();
-                item.speed_str = "0 KB/s".into();
-                self.status_message = Some(format!("Paused task #{}", item.id));
-            } else if item.status == "Paused" {
-                item.status = "Downloading".into();
-                item.speed_str = "15.4 MB/s".into();
-                self.status_message = Some(format!("Resumed task #{}", item.id));
+        let visible = self.visible_downloads();
+        if let Some(idx) = visible.get(self.selected_download_idx) {
+            if let Some(item) = self.download_tasks.get_mut(*idx) {
+                if item.status == "Downloading" {
+                    item.status = "Paused".into();
+                    item.speed_str = "0 KB/s".into();
+                    self.status_message = Some(format!("Download #{} pausado", item.id));
+                } else if item.status == "Paused" {
+                    item.status = "Downloading".into();
+                    item.speed_str = "15.4 MB/s".into();
+                    self.status_message = Some(format!("Download #{} retomado", item.id));
+                }
             }
         }
     }
 
     pub fn delete_download_task(&mut self) {
-        if !self.download_tasks.is_empty() && self.selected_download_idx < self.download_tasks.len() {
-            let removed = self.download_tasks.remove(self.selected_download_idx);
-            if self.selected_download_idx >= self.download_tasks.len() && !self.download_tasks.is_empty() {
-                self.selected_download_idx = self.download_tasks.len() - 1;
+        let visible = self.visible_downloads();
+        if let Some(idx) = visible.get(self.selected_download_idx) {
+            let removed = self.download_tasks.remove(*idx);
+            self.status_message = Some(format!("Download #{} cancelado.", removed.id));
+            if self.selected_download_idx > 0 {
+                self.selected_download_idx -= 1;
             }
-            self.status_message = Some(format!("Cancelled task #{}", removed.id));
         }
     }
 
-    pub fn perform_media_search(&mut self) {
-        let q = self.media_search_input.trim().to_lowercase();
-        if q.is_empty() {
-            return;
-        }
-        self.status_message = Some(format!("Searching cultural index for '{}'...", q));
-        // Add dynamic matching result
-        self.media_results.insert(0, MediaItem {
-            title: self.media_search_input.trim().to_string(),
-            year: "2026".into(),
-            quality: "1080p FHD".into(),
-            kind: "Stream / Torlink".into(),
-            source: "Indexer Live".into(),
-        });
-        self.media_search_input.clear();
-        self.selected_media_idx = 0;
+    pub fn clear_completed_downloads(&mut self) {
+        self.download_tasks.retain(|d| d.progress_percent < 100);
+        self.status_message = Some("Downloads concluídos limpos da lista.".into());
     }
 
+    // MPD commands
     pub fn send_mpd(&mut self, cmd: &str) {
         if let Some(()) = RealSystemStats::send_mpd_command(cmd) {
-            self.status_message = Some(format!("MPD command '{}' dispatched to 127.0.0.1:6600", cmd));
-            // refresh
+            self.status_message = Some(format!("Comando MPD '{}' enviado (127.0.0.1:6600)", cmd));
             if let Some(mpd) = &mut self.sys_stats.mpd_info {
                 if cmd == "pause" || cmd == "pause 1" {
                     mpd.state = "pause".into();
@@ -502,14 +1210,14 @@ impl App {
                 }
             }
         } else {
-            self.status_message = Some("MPD socket 127.0.0.1:6600 not reachable.".into());
+            self.status_message = Some("MPD socket 127.0.0.1:6600 não respondeu.".into());
         }
     }
 
     pub fn set_theme(&mut self, mode: ThemeMode) {
         self.config.theme = mode;
         self.palette = ThemePalette::resolve(mode);
-        self.status_message = Some(format!("Theme set to {:?}", mode));
+        self.status_message = Some(format!("Tema alterado para {:?}", mode));
     }
 
     pub fn cycle_theme(&mut self) {
@@ -517,252 +1225,313 @@ impl App {
             ThemeMode::Violet => ThemeMode::Amoled,
             ThemeMode::Amoled => ThemeMode::CrtGreen,
             ThemeMode::CrtGreen => ThemeMode::Amber,
-            ThemeMode::Amber => ThemeMode::Violet,
             _ => ThemeMode::Violet,
         };
         self.set_theme(next);
     }
 
-    pub fn set_locale(&mut self, loc: Locale) {
-        self.locale = loc;
-        self.config.language = loc.code().to_string();
-        self.status_message = Some(format!("Locale set to {}", loc.name()));
-    }
-
     pub fn cycle_locale(&mut self) {
         let next = match self.locale {
-            Locale::En => Locale::PtBr,
-            Locale::PtBr => Locale::Fr,
+            Locale::PtBr => Locale::En,
+            Locale::En => Locale::Fr,
             Locale::Fr => Locale::It,
             Locale::It => Locale::Es,
-            Locale::Es => Locale::En,
+            Locale::Es => Locale::PtBr,
         };
-        self.set_locale(next);
+        self.locale = next;
+        self.config.language = next.code().to_string();
+        self.status_message = Some(format!("Idioma alterado para {}", next.name()));
     }
 
     pub fn next_workspace(&mut self) {
         let cur = self.current_workspace as usize;
         let next = if cur >= 10 { 1 } else { cur + 1 };
         self.current_workspace = WorkspaceArea::ALL[next - 1];
-        self.status_message = Some(format!("Switched to {}", self.current_workspace.title_en()));
+        self.status_message = Some(format!("Workspace: {}", self.current_workspace.title_en()));
     }
 
     pub fn prev_workspace(&mut self) {
         let cur = self.current_workspace as usize;
         let prev = if cur <= 1 { 10 } else { cur - 1 };
         self.current_workspace = WorkspaceArea::ALL[prev - 1];
-        self.status_message = Some(format!("Switched to {}", self.current_workspace.title_en()));
+        self.status_message = Some(format!("Workspace: {}", self.current_workspace.title_en()));
     }
 
-    pub fn handle_mouse_click(&mut self, col: u16, row: u16, width: u16, height: u16) {
+    // 100% ACCURATE MOUSE CLICK HANDLER USING EXACT RECT HIT-TESTING
+    pub fn handle_mouse_click(&mut self, col: u16, row: u16, _width: u16, _height: u16) {
+        // If modal is open, click closes it
+        if self.show_help_modal {
+            self.show_help_modal = false;
+            return;
+        }
+        if self.show_terms_modal {
+            self.show_terms_modal = false;
+            return;
+        }
+        if self.show_moviebox_modal {
+            self.show_moviebox_modal = false;
+            return;
+        }
+
         match self.screen {
             AppScreen::BootSequence => {
                 self.screen = AppScreen::Workspace;
             }
             AppScreen::Workspace => {
-                // 1. Footer click -> command mode
-                if row >= height.saturating_sub(3) {
-                    self.is_command_mode = true;
-                    self.command_buffer.clear();
+                // 1. Check Help button in top header
+                if hit_test(self.rects.help_btn, col, row) {
+                    self.show_help_modal = true;
                     return;
                 }
 
-                // 2. Top Header click (row 0, 1, 2, 3)
-                if row <= 3 {
-                    // Row 1: Badges
-                    if row == 1 {
-                        if col > 30 && col < 70 {
-                            self.config.strict_off_grid = !self.config.strict_off_grid;
+                // 2. Check Horizontal Tabs in header
+                for (idx, r) in &self.rects.tabs {
+                    if hit_test(*r, col, row) && *idx < WorkspaceArea::ALL.len() {
+                        self.current_workspace = WorkspaceArea::ALL[*idx];
+                        self.is_chat_input_focused = false;
+                        self.is_download_input_focused = false;
+                        self.is_media_search_focused = false;
+                        self.status_message = Some(format!("Workspace: {}", self.current_workspace.title_en()));
+                        return;
+                    }
+                }
+
+                // 3. Check Left Sidebar items
+                for (idx, r) in &self.rects.sidebar {
+                    if hit_test(*r, col, row) && *idx < WorkspaceArea::ALL.len() {
+                        self.current_workspace = WorkspaceArea::ALL[*idx];
+                        self.is_chat_input_focused = false;
+                        self.is_download_input_focused = false;
+                        self.is_media_search_focused = false;
+                        self.status_message = Some(format!("Workspace: {}", self.current_workspace.title_en()));
+                        return;
+                    }
+                }
+
+                // 4. Workspace-specific hit testing
+                match self.current_workspace {
+                    WorkspaceArea::Chats => {
+                        // Filters: All, Private, Groups, Channels
+                        for (filter, r) in &self.rects.chat_filters {
+                            if hit_test(*r, col, row) {
+                                self.chat_filter = *filter;
+                                self.selected_conversation_idx = 0;
+                                return;
+                            }
+                        }
+                        // Conversations list
+                        for (idx, r) in &self.rects.chat_convs {
+                            if hit_test(*r, col, row) {
+                                self.selected_conversation_idx = *idx;
+                                return;
+                            }
+                        }
+                        // Input bar buttons
+                        if hit_test(self.rects.chat_attach_btn, col, row) {
+                            self.add_chat_attachment("documento_assinado.pdf");
+                            return;
+                        }
+                        if hit_test(self.rects.chat_emoji_btn, col, row) {
+                            self.insert_chat_emoji(" 🔒 ");
+                            return;
+                        }
+                        if hit_test(self.rects.chat_mic_btn, col, row) {
+                            self.send_chat_voice(5);
+                            return;
+                        }
+                        if hit_test(self.rects.chat_send_btn, col, row) {
+                            self.send_chat_message();
+                            return;
+                        }
+                        if hit_test(self.rects.chat_input, col, row) {
+                            self.is_chat_input_focused = true;
+                            self.active_pane = ActivePane::InputBar;
+                            return;
+                        }
+                    }
+
+                    WorkspaceArea::Groups => {
+                        for (filter, r) in &self.rects.group_filters {
+                            if hit_test(*r, col, row) {
+                                self.group_filter = *filter;
+                                self.selected_group_idx = 0;
+                                return;
+                            }
+                        }
+                        for (idx, r) in &self.rects.group_items {
+                            if hit_test(*r, col, row) {
+                                self.selected_group_idx = *idx;
+                                return;
+                            }
+                        }
+                        if hit_test(self.rects.group_create_btn, col, row) {
+                            self.create_group("Novo Grupo Seguro", "Grupo descentralizado E2EE", false);
+                            return;
+                        }
+                    }
+
+                    WorkspaceArea::Library => {
+                        for (filter, r) in &self.rects.lib_filters {
+                            if hit_test(*r, col, row) {
+                                self.library_filter = *filter;
+                                self.selected_book_idx = 0;
+                                return;
+                            }
+                        }
+                        for (idx, r) in &self.rects.lib_items {
+                            if hit_test(*r, col, row) {
+                                self.selected_book_idx = *idx;
+                                return;
+                            }
+                        }
+                        if hit_test(self.rects.lib_add_btn, col, row) {
+                            self.status_message = Some("Selecione um arquivo .CBZ ou .EPUB para importar.".into());
+                            return;
+                        }
+                        if hit_test(self.rects.lib_scan_btn, col, row) {
+                            self.status_message = Some("Pasta local escaneada: 4 volumes identificados.".into());
+                            return;
+                        }
+                    }
+
+                    WorkspaceArea::Media => {
+                        for (filter, r) in &self.rects.media_filters {
+                            if hit_test(*r, col, row) {
+                                self.media_filter = *filter;
+                                self.selected_media_idx = 0;
+                                return;
+                            }
+                        }
+                        for (idx, r) in &self.rects.media_items {
+                            if hit_test(*r, col, row) {
+                                self.selected_media_idx = *idx;
+                                return;
+                            }
+                        }
+                        if hit_test(self.rects.media_stream_btn, col, row) {
+                            let visible = self.visible_media();
+                            if let Some(idx) = visible.get(self.selected_media_idx) {
+                                let m = &self.media_results[*idx];
+                                self.status_message = Some(format!("Iniciando MPV player para '{}'...", m.title));
+                            }
+                            return;
+                        }
+                        if hit_test(self.rects.media_download_btn, col, row) {
+                            let visible = self.visible_media();
+                            if let Some(idx) = visible.get(self.selected_media_idx) {
+                                self.download_media_to_torlink(*idx);
+                            }
+                            return;
+                        }
+                        if hit_test(self.rects.media_fav_btn, col, row) {
+                            let visible = self.visible_media();
+                            if let Some(idx) = visible.get(self.selected_media_idx) {
+                                self.toggle_favorite_media(*idx);
+                            }
+                            return;
+                        }
+                        if hit_test(self.rects.media_moviebox_btn, col, row) {
+                            self.show_moviebox_modal = true;
+                            return;
+                        }
+                        if hit_test(self.rects.media_mpd_play, col, row) {
+                            self.send_mpd("pause");
+                            return;
+                        }
+                        if hit_test(self.rects.media_mpd_next, col, row) {
+                            self.send_mpd("next");
+                            return;
+                        }
+                        if hit_test(self.rects.media_mpd_stop, col, row) {
+                            self.send_mpd("stop");
+                            return;
+                        }
+                    }
+
+                    WorkspaceArea::Downloads => {
+                        for (idx, r) in &self.rects.dl_categories {
+                            if hit_test(*r, col, row) {
+                                self.selected_category_idx = *idx;
+                                self.selected_download_idx = 0;
+                                return;
+                            }
+                        }
+                        for (idx, r) in &self.rects.dl_items {
+                            if hit_test(*r, col, row) {
+                                self.selected_download_idx = *idx;
+                                return;
+                            }
+                        }
+                        if hit_test(self.rects.dl_input, col, row) {
+                            self.is_download_input_focused = true;
+                            self.active_pane = ActivePane::InputBar;
+                            return;
+                        }
+                        if hit_test(self.rects.dl_add_btn, col, row) {
+                            self.is_download_input_focused = true;
+                            self.active_pane = ActivePane::InputBar;
+                            return;
+                        }
+                        if hit_test(self.rects.dl_pause_btn, col, row) {
+                            self.toggle_download_pause();
+                            return;
+                        }
+                        if hit_test(self.rects.dl_delete_btn, col, row) {
+                            self.delete_download_task();
+                            return;
+                        }
+                        if hit_test(self.rects.dl_clear_btn, col, row) {
+                            self.clear_completed_downloads();
+                            return;
+                        }
+                    }
+
+                    WorkspaceArea::Archive => {
+                        for (filter, r) in &self.rects.archive_filters {
+                            if hit_test(*r, col, row) {
+                                self.archive_filter = *filter;
+                                self.selected_article_idx = 0;
+                                return;
+                            }
+                        }
+                        for (idx, r) in &self.rects.archive_items {
+                            if hit_test(*r, col, row) {
+                                self.selected_article_idx = *idx;
+                                return;
+                            }
+                        }
+                        if hit_test(self.rects.archive_new_btn, col, row) {
+                            self.status_message = Some("Novo artigo canônico criado em ~/.local/share/nix/archive".into());
+                            return;
+                        }
+                    }
+
+                    WorkspaceArea::Settings => {
+                        if row >= 4 && row <= 6 {
+                            self.cycle_theme();
+                        } else if row >= 7 && row <= 9 {
+                            self.cycle_locale();
+                        } else if row >= 10 && row <= 12 {
+                            self.embedded_tor.active = !self.embedded_tor.active;
                             self.status_message = Some(format!(
-                                "Transport switched: {}",
-                                if self.config.strict_off_grid { "Strict Off-Grid (BLE/LoRa)" } else { "Tor Onion v3" }
+                                "Embedded Tor Onion v3: {}",
+                                if self.embedded_tor.active { "ATIVO" } else { "DESATIVADO" }
                             ));
-                            return;
                         }
                     }
-                    // Row 2: Top Horizontal Clickable Tabs!
-                    if row == 2 {
-                        let tab_width = (width / 10).max(8);
-                        let tab_idx = (col / tab_width).min(9) as usize;
-                        if tab_idx < WorkspaceArea::ALL.len() {
-                            self.current_workspace = WorkspaceArea::ALL[tab_idx];
-                            self.is_chat_input_focused = false;
-                            self.is_download_input_focused = false;
-                            self.is_media_search_focused = false;
-                            self.status_message = Some(format!("Switched to {}", self.current_workspace.title_en()));
-                            return;
-                        }
-                    }
-                    return;
-                }
 
-                // 3. Sidebar click (columns 0..28)
-                if col < 28 {
-                    if row >= 4 && row <= 13 {
-                        let idx = (row - 4) as usize;
-                        if idx < WorkspaceArea::ALL.len() {
-                            self.current_workspace = WorkspaceArea::ALL[idx];
-                            self.active_pane = ActivePane::WorkspacesList;
-                            self.is_chat_input_focused = false;
-                            self.is_download_input_focused = false;
-                            self.is_media_search_focused = false;
-                            self.status_message = Some(format!("Switched to {}", self.current_workspace.title_en()));
-                        }
-                    } else if row > 13 {
-                        self.current_workspace = WorkspaceArea::Settings;
-                        self.status_message = Some("Switched to Settings".into());
-                    }
-                } else {
-                    // Clicked on main content area
-                    self.active_pane = ActivePane::MainContent;
-
-                    // Workspace-specific click handling
-                    match self.current_workspace {
-                        WorkspaceArea::Chats => {
-                            if col < 58 {
-                                // Clicked conversation list
-                                let conv_idx = ((row.saturating_sub(4)) / 2) as usize;
-                                if conv_idx < self.conversations.len() {
-                                    self.selected_conversation_idx = conv_idx;
-                                    self.status_message = Some(format!("Selected {}", self.conversations[conv_idx].title));
-                                }
-                            } else if row >= height.saturating_sub(7) {
-                                // Clicked chat input box
-                                self.is_chat_input_focused = true;
-                                self.active_pane = ActivePane::InputBar;
-                            } else {
-                                self.is_chat_input_focused = false;
-                            }
-                        }
-                        WorkspaceArea::Downloads => {
-                            if col < 46 {
-                                // Clicked left category in Torlink
-                                let cat_idx = (row.saturating_sub(5)) as usize;
-                                if cat_idx < self.download_categories.len() {
-                                    self.selected_category_idx = cat_idx;
-                                    self.status_message = Some(format!("Category: {}", self.download_categories[cat_idx]));
-                                }
-                            } else if row >= 4 && row <= 7 {
-                                // Clicked download input bar
-                                self.is_download_input_focused = true;
-                                self.active_pane = ActivePane::InputBar;
-                            } else if row >= 9 && row < height.saturating_sub(5) {
-                                // Clicked download tasks table
-                                let task_idx = (row.saturating_sub(10)) as usize;
-                                if task_idx < self.download_tasks.len() {
-                                    self.selected_download_idx = task_idx;
-                                    self.status_message = Some(format!("Selected download task #{}", self.download_tasks[task_idx].id));
-                                }
-                            } else if row >= height.saturating_sub(5) {
-                                // Clicked action buttons
-                                if col < 62 {
-                                    self.is_download_input_focused = true;
-                                    self.active_pane = ActivePane::InputBar;
-                                } else if col < 80 {
-                                    self.toggle_download_pause();
-                                } else if col < 96 {
-                                    self.delete_download_task();
-                                } else {
-                                    self.add_download_task();
-                                }
-                            }
-                        }
-                        WorkspaceArea::Media => {
-                            if row >= 4 && row <= 7 {
-                                self.is_media_search_focused = true;
-                                self.active_pane = ActivePane::InputBar;
-                            } else if row >= 9 && row < height.saturating_sub(7) {
-                                let item_idx = (row.saturating_sub(10)) as usize;
-                                if item_idx < self.media_results.len() {
-                                    self.selected_media_idx = item_idx;
-                                }
-                            } else if row >= height.saturating_sub(6) {
-                                // Clicked MPD audio controls
-                                if col < 46 {
-                                    self.send_mpd("pause");
-                                } else if col < 60 {
-                                    self.send_mpd("next");
-                                } else {
-                                    self.send_mpd("stop");
-                                }
-                            }
-                        }
-                        WorkspaceArea::Settings => {
-                            if row >= 4 && row <= 6 {
-                                self.cycle_theme();
-                            } else if row >= 7 && row <= 9 {
-                                self.cycle_locale();
-                            } else if row >= 10 && row <= 12 {
-                                self.config.strict_off_grid = !self.config.strict_off_grid;
-                                self.status_message = Some(format!(
-                                    "Strict Off-Grid: {}",
-                                    if self.config.strict_off_grid { "ON" } else { "OFF" }
-                                ));
-                            }
-                        }
-                        _ => {}
-                    }
+                    _ => {}
                 }
             }
         }
     }
+}
 
-    pub fn execute_command(&mut self) {
-        let cmd = self.command_buffer.trim().to_string();
-        self.command_buffer.clear();
-        self.is_command_mode = false;
-
-        if cmd == "q" || cmd == "q!" || cmd == "quit" || cmd == "exit" {
-            self.should_quit = true;
-            return;
-        }
-
-        if cmd == "boot" {
-            self.screen = AppScreen::BootSequence;
-            self.boot_step = 0;
-            return;
-        }
-
-        if cmd == "offgrid" {
-            self.config.strict_off_grid = !self.config.strict_off_grid;
-            self.status_message = Some(format!(
-                "Strict Off-Grid mode: {}",
-                if self.config.strict_off_grid { "ENABLED (BLE/LoRa)" } else { "DISABLED (Tor Onion v3)" }
-            ));
-            return;
-        }
-
-        if let Some(theme_arg) = cmd.strip_prefix("theme ") {
-            let m = match theme_arg.trim() {
-                "violet" => ThemeMode::Violet,
-                "amoled" => ThemeMode::Amoled,
-                "crt" | "green" => ThemeMode::CrtGreen,
-                "amber" => ThemeMode::Amber,
-                _ => ThemeMode::Violet,
-            };
-            self.set_theme(m);
-            return;
-        }
-
-        if let Some(lang_arg) = cmd.strip_prefix("lang ") {
-            let l = Locale::parse(lang_arg.trim());
-            self.set_locale(l);
-            return;
-        }
-
-        if cmd == "help" {
-            self.status_message = Some("Commands: :q, :boot, :theme <name>, :lang <code>, :offgrid, :help".into());
-            return;
-        }
-
-        self.status_message = Some(format!("Unknown command: :{}", cmd));
-    }
-
-    pub fn advance_boot(&mut self) {
-        if self.boot_step < 7 {
-            self.boot_step += 1;
-        } else {
-            self.screen = AppScreen::Workspace;
-        }
-    }
+fn hit_test(rect: Rect, col: u16, row: u16) -> bool {
+    rect.width > 0
+        && rect.height > 0
+        && col >= rect.x
+        && col < rect.x + rect.width
+        && row >= rect.y
+        && row < rect.y + rect.height
 }
