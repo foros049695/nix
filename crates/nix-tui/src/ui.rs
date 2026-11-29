@@ -54,6 +54,24 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     if app.show_moviebox_modal {
         render_moviebox_modal(app, frame);
     }
+    if app.show_new_group_modal {
+        render_new_group_modal(app, frame);
+    }
+    if app.show_new_book_modal {
+        render_new_book_modal(app, frame);
+    }
+    if app.show_new_article_modal {
+        render_new_article_modal(app, frame);
+    }
+    if app.show_attach_modal {
+        render_attach_modal(app, frame);
+    }
+    if app.show_emoji_modal {
+        render_emoji_modal(app, frame);
+    }
+    if app.show_voice_modal {
+        render_voice_modal(app, frame);
+    }
 }
 
 fn to_ratatui_color(c: nix_config::ColorRgb) -> Color {
@@ -1184,51 +1202,111 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
             ]);
             frame.render_widget(Paragraph::new(input_line).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(if app.is_download_input_focused { primary_focus } else { border })).title(" Adicionar Link Magnet / URL ")), right_chunks[1]);
 
-            // Transfers Table
+            // Main Content Area: Catalog Mode vs Active Transfers Mode
+            let is_catalog_mode = app.selected_category_idx <= 4;
             let visible_downloads = app.visible_downloads();
-            let mut table_lines = vec![
-                Line::from(vec![
-                    Span::styled(format!("{:<3} {:<32} {:<10} {:<8} {:<16} {:<12} {:<10}", "#", "Nome", "Categoria", "Tamanho", "Progresso", "Velocidade", "Status"), Style::default().fg(muted).add_modifier(Modifier::BOLD)),
-                ]),
-                Line::from(Span::styled("─".repeat(96), Style::default().fg(to_ratatui_color(app.palette.border)))),
-            ];
 
-            for (display_idx, &real_idx) in visible_downloads.iter().enumerate() {
-                let task = &app.download_tasks[real_idx];
-                let is_sel = display_idx == app.selected_download_idx;
-                let bg_style = if is_sel {
-                    Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default().fg(text)
-                };
+            if is_catalog_mode {
+                let mut table_lines = vec![
+                    Line::from(Span::styled("newest across all sources", Style::default().fg(muted))),
+                    Line::from(vec![
+                        Span::styled(format!("  {:<3} {:<44} {:<10} {:<12} {:<6}", "#", "Name", "Size", "Seed:Lch", "Src"), Style::default().fg(muted).add_modifier(Modifier::BOLD)),
+                    ]),
+                    Line::from(Span::styled("  ".to_string() + &"─".repeat(78), Style::default().fg(to_ratatui_color(app.palette.border)))),
+                ];
 
-                let item_rect = Rect::new(right_chunks[2].x + 1, right_chunks[2].y + 2 + display_idx as u16, right_chunks[2].width.saturating_sub(2), 1);
-                app.rects.dl_items.push((display_idx, item_rect));
+                for (display_idx, &real_idx) in visible_downloads.iter().enumerate() {
+                    let task = &app.download_tasks[real_idx];
+                    let is_sel = display_idx == app.selected_download_idx;
+                    let bg_style = if is_sel {
+                        Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
+                    } else {
+                        Style::default().fg(text)
+                    };
+                    let prefix = if is_sel { "> " } else { "  " };
 
-                let p = task.progress_percent;
-                let bar = format!("[{:■<10}] {:>3}%", "■".repeat((p / 10) as usize), p);
-                let status_color = if task.status == "Downloading" { success } else if task.status == "Paused" { warning } else { primary };
+                    let item_rect = Rect::new(right_chunks[2].x + 1, right_chunks[2].y + 3 + display_idx as u16, right_chunks[2].width.saturating_sub(2), 1);
+                    app.rects.dl_items.push((display_idx, item_rect));
 
-                table_lines.push(Line::from(vec![
-                    Span::styled(format!("{:<3} ", task.id), bg_style),
-                    Span::styled(format!("{:<32} ", if task.name.len() > 30 { format!("{}...", &task.name[0..27]) } else { task.name.clone() }), bg_style),
-                    Span::styled(format!("{:<10} ", task.category), Style::default().fg(primary)),
-                    Span::styled(format!("{:<8} ", task.size_str), Style::default().fg(muted)),
-                    Span::styled(format!("{:<16} ", bar), Style::default().fg(primary)),
-                    Span::styled(format!("{:<12} ", task.speed_str), Style::default().fg(text)),
-                    Span::styled(format!("{:<10}", task.status), Style::default().fg(status_color).add_modifier(Modifier::BOLD)),
-                ]));
+                    let src_color = match task.source.as_str() {
+                        "YTS" => Color::Rgb(100, 240, 150),
+                        "EZTV" => Color::Rgb(240, 200, 80),
+                        "NYAA" => Color::Rgb(100, 200, 255),
+                        _ => primary,
+                    };
+
+                    table_lines.push(Line::from(vec![
+                        Span::styled(format!("{}{:<2} ", prefix, display_idx + 1), bg_style),
+                        Span::styled(format!("{:<44} ", if task.name.len() > 42 { format!("{}...", &task.name[0..39]) } else { task.name.clone() }), bg_style),
+                        Span::styled(format!("{:<10} ", task.size_str), Style::default().fg(muted)),
+                        Span::styled(format!("{:<12} ", task.seed_leech), Style::default().fg(Color::Rgb(100, 240, 150))),
+                        Span::styled(format!("{:<6}", task.source), Style::default().fg(src_color).add_modifier(Modifier::BOLD)),
+                    ]));
+                }
+
+                let block_title = format!(" Latest ({}) ", visible_downloads.len());
+                frame.render_widget(Paragraph::new(table_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(block_title)), right_chunks[2]);
+
+                // Shortcuts Footer matching torlink UI exactly
+                let footer_line = Line::from(vec![
+                    Span::styled("d ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("Download   ", Style::default().fg(muted)),
+                    Span::styled("/ ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("Search   ", Style::default().fg(muted)),
+                    Span::styled("m ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("Paste magnet   ", Style::default().fg(muted)),
+                    Span::styled("tab ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("Switch pane   ", Style::default().fg(muted)),
+                    Span::styled("? ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                    Span::styled("Keys", Style::default().fg(muted)),
+                ]);
+                frame.render_widget(Paragraph::new(footer_line), right_chunks[3]);
+            } else {
+                // Active Transfers Table
+                let mut table_lines = vec![
+                    Line::from(vec![
+                        Span::styled(format!("{:<3} {:<32} {:<10} {:<8} {:<16} {:<12} {:<10}", "#", "Nome", "Categoria", "Tamanho", "Progresso", "Velocidade", "Status"), Style::default().fg(muted).add_modifier(Modifier::BOLD)),
+                    ]),
+                    Line::from(Span::styled("─".repeat(96), Style::default().fg(to_ratatui_color(app.palette.border)))),
+                ];
+
+                for (display_idx, &real_idx) in visible_downloads.iter().enumerate() {
+                    let task = &app.download_tasks[real_idx];
+                    let is_sel = display_idx == app.selected_download_idx;
+                    let bg_style = if is_sel {
+                        Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
+                    } else {
+                        Style::default().fg(text)
+                    };
+
+                    let item_rect = Rect::new(right_chunks[2].x + 1, right_chunks[2].y + 2 + display_idx as u16, right_chunks[2].width.saturating_sub(2), 1);
+                    app.rects.dl_items.push((display_idx, item_rect));
+
+                    let p = task.progress_percent;
+                    let bar = format!("[{:■<10}] {:>3}%", "■".repeat((p / 10) as usize), p);
+                    let status_color = if task.status == "Downloading" { success } else if task.status == "Paused" { warning } else { primary };
+
+                    table_lines.push(Line::from(vec![
+                        Span::styled(format!("{:<3} ", task.id), bg_style),
+                        Span::styled(format!("{:<32} ", if task.name.len() > 30 { format!("{}...", &task.name[0..27]) } else { task.name.clone() }), bg_style),
+                        Span::styled(format!("{:<10} ", task.category), Style::default().fg(primary)),
+                        Span::styled(format!("{:<8} ", task.size_str), Style::default().fg(muted)),
+                        Span::styled(format!("{:<16} ", bar), Style::default().fg(primary)),
+                        Span::styled(format!("{:<12} ", task.speed_str), Style::default().fg(text)),
+                        Span::styled(format!("{:<10}", task.status), Style::default().fg(status_color).add_modifier(Modifier::BOLD)),
+                    ]));
+                }
+                frame.render_widget(Paragraph::new(table_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Tarefas de Download & Seeding ")), right_chunks[2]);
+
+                // Action buttons
+                let actions_line = Line::from(vec![
+                    Span::styled(" [ (a) + Adicionar Magnet ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+                    Span::styled("   [ (p) ❚❚ Pausar/Retomar ] ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                    Span::styled("   [ (d) ✖ Cancelar Tarefa ] ", Style::default().fg(to_ratatui_color(app.palette.error)).add_modifier(Modifier::BOLD)),
+                    Span::styled("   [ (c) ⚡ Limpar Concluídos ] ", Style::default().fg(muted)),
+                ]);
+                frame.render_widget(Paragraph::new(actions_line).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), right_chunks[3]);
             }
-            frame.render_widget(Paragraph::new(table_lines).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Tarefas de Download & Seeding ")), right_chunks[2]);
-
-            // Action buttons
-            let actions_line = Line::from(vec![
-                Span::styled(" [ (a) + Adicionar Magnet ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
-                Span::styled("   [ (p) ❚❚ Pausar/Retomar ] ", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
-                Span::styled("   [ (d) ✖ Cancelar Tarefa ] ", Style::default().fg(to_ratatui_color(app.palette.error)).add_modifier(Modifier::BOLD)),
-                Span::styled("   [ (c) ⚡ Limpar Concluídos ] ", Style::default().fg(muted)),
-            ]);
-            frame.render_widget(Paragraph::new(actions_line).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border))), right_chunks[3]);
         }
 
         // ==========================================
@@ -1301,6 +1379,7 @@ fn render_workspace_stage(app: &mut App, frame: &mut Frame, area: Rect) {
             frame.render_widget(List::new(article_items).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(border)).title(" Artigos Canônicos ")), left_chunks[1]);
 
             // Create article button
+            app.rects.archive_new_btn = left_chunks[2];
             let new_article_btn = Paragraph::new(Line::from(vec![
                 Span::styled(" [ + Novo Artigo Canônico (n) ] ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
             ])).alignment(Alignment::Center).block(Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(Style::default().fg(primary)));
@@ -1762,4 +1841,292 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
             Constraint::Percentage((100 - percent_x) / 2),
         ])
         .split(popup_layout[1])[1]
+}
+
+fn render_new_group_modal(app: &App, frame: &mut Frame) {
+    let size = frame.area();
+    let area = centered_rect(62, 50, size);
+    frame.render_widget(Clear, area);
+
+    let primary = to_ratatui_color(app.palette.primary);
+    let primary_focus = to_ratatui_color(app.palette.primary_focus);
+    let border = to_ratatui_color(app.palette.border);
+    let text = to_ratatui_color(app.palette.text);
+    let muted = to_ratatui_color(app.palette.muted);
+
+    let f0 = app.active_modal_field == 0;
+    let f1 = app.active_modal_field == 1;
+    let f2 = app.active_modal_field == 2;
+
+    let cursor0 = if f0 { "█" } else { "" };
+    let cursor1 = if f1 { "█" } else { "" };
+
+    let type_str = if app.new_group_is_channel {
+        "[ ] Grupo Privado E2EE    [*] Canal de Transmissão Broadcast (GossipSub)"
+    } else {
+        "[*] Grupo Privado E2EE    [ ] Canal de Transmissão Broadcast (GossipSub)"
+    };
+
+    let lines = vec![
+        Line::from(Span::styled("Criar nova comunidade P2P soberana com criptografia MLS / Double Ratchet", Style::default().fg(muted))),
+        Line::raw(""),
+        Line::from(Span::styled("Nome da Comunidade / Grupo:", Style::default().fg(if f0 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(format!("> {}{}", app.new_group_name, cursor0), Style::default().fg(if f0 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
+        Line::raw(""),
+        Line::from(Span::styled("Descrição / Propósito:", Style::default().fg(if f1 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(format!("> {}{}", app.new_group_desc, cursor1), Style::default().fg(if f1 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
+        Line::raw(""),
+        Line::from(Span::styled("Tipo de Comunidade (Pressione Espaço para alternar):", Style::default().fg(if f2 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(type_str, Style::default().fg(if f2 { primary_focus } else { primary }).add_modifier(Modifier::BOLD))),
+        Line::raw(""),
+        Line::from(Span::styled("────────────────────────────────────────────────────────────", Style::default().fg(border))),
+        Line::from(vec![
+            Span::styled("[Tab]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+            Span::styled(" Alternar Campo  ·  ", Style::default().fg(muted)),
+            Span::styled("[Enter]", Style::default().fg(to_ratatui_color(app.palette.success)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Criar Grupo  ·  ", Style::default().fg(muted)),
+            Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Cancelar", Style::default().fg(muted)),
+        ]),
+    ];
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(primary_focus))
+        .title(" 👥 CRIAR NOVA COMUNIDADE P2P ");
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+fn render_new_book_modal(app: &App, frame: &mut Frame) {
+    let size = frame.area();
+    let area = centered_rect(55, 42, size);
+    frame.render_widget(Clear, area);
+
+    let primary = to_ratatui_color(app.palette.primary);
+    let primary_focus = to_ratatui_color(app.palette.primary_focus);
+    let border = to_ratatui_color(app.palette.border);
+    let text = to_ratatui_color(app.palette.text);
+    let muted = to_ratatui_color(app.palette.muted);
+
+    let f0 = app.active_modal_field == 0;
+    let f1 = app.active_modal_field == 1;
+    let cursor0 = if f0 { "█" } else { "" };
+    let cursor1 = if f1 { "█" } else { "" };
+
+    let lines = vec![
+        Line::from(Span::styled("Importar livro, mangá ou HQ para o catálogo local BookManager", Style::default().fg(muted))),
+        Line::raw(""),
+        Line::from(Span::styled("Título da Obra / Mangá:", Style::default().fg(if f0 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(format!("> {}{}", app.new_book_title, cursor0), Style::default().fg(if f0 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
+        Line::raw(""),
+        Line::from(Span::styled("Autor / Mangaká:", Style::default().fg(if f1 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(format!("> {}{}", app.new_book_author, cursor1), Style::default().fg(if f1 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
+        Line::raw(""),
+        Line::from(Span::styled("Formatos Suportados: CBZ, CBR, EPUB, PDF com ComicInfo.xml", Style::default().fg(primary))),
+        Line::raw(""),
+        Line::from(Span::styled("────────────────────────────────────────────────────", Style::default().fg(border))),
+        Line::from(vec![
+            Span::styled("[Tab]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+            Span::styled(" Alternar Campo  ·  ", Style::default().fg(muted)),
+            Span::styled("[Enter]", Style::default().fg(to_ratatui_color(app.palette.success)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Adicionar  ·  ", Style::default().fg(muted)),
+            Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Cancelar", Style::default().fg(muted)),
+        ]),
+    ];
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(primary_focus))
+        .title(" 📚 ADICIONAR OBRA AO BOOKMANAGER ");
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+fn render_new_article_modal(app: &App, frame: &mut Frame) {
+    let size = frame.area();
+    let area = centered_rect(65, 45, size);
+    frame.render_widget(Clear, area);
+
+    let primary = to_ratatui_color(app.palette.primary);
+    let primary_focus = to_ratatui_color(app.palette.primary_focus);
+    let border = to_ratatui_color(app.palette.border);
+    let text = to_ratatui_color(app.palette.text);
+    let muted = to_ratatui_color(app.palette.muted);
+
+    let f0 = app.active_modal_field == 0;
+    let f1 = app.active_modal_field == 1;
+    let cursor0 = if f0 { "█" } else { "" };
+    let cursor1 = if f1 { "█" } else { "" };
+
+    let lines = vec![
+        Line::from(Span::styled("Publicar tese ou artigo com assinatura Ed25519 e CID imutável no Nix Archive", Style::default().fg(muted))),
+        Line::raw(""),
+        Line::from(Span::styled("Título do Registro:", Style::default().fg(if f0 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(format!("> {}{}", app.new_article_title, cursor0), Style::default().fg(if f0 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
+        Line::raw(""),
+        Line::from(Span::styled("Declaração Canônica / Conteúdo (Markdown):", Style::default().fg(if f1 { primary_focus } else { text }).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled(format!("> {}{}", app.new_article_claim, cursor1), Style::default().fg(if f1 { primary_focus } else { text }).bg(to_ratatui_color(app.palette.elevated)))),
+        Line::raw(""),
+        Line::from(Span::styled(format!("Chave de Assinatura: {} (Ed25519 Ativa)", app.local_identity.public_id), Style::default().fg(primary))),
+        Line::raw(""),
+        Line::from(Span::styled("────────────────────────────────────────────────────────────", Style::default().fg(border))),
+        Line::from(vec![
+            Span::styled("[Tab]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+            Span::styled(" Alternar Campo  ·  ", Style::default().fg(muted)),
+            Span::styled("[Enter]", Style::default().fg(to_ratatui_color(app.palette.success)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Assinar & Publicar  ·  ", Style::default().fg(muted)),
+            Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Cancelar", Style::default().fg(muted)),
+        ]),
+    ];
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(primary_focus))
+        .title(" ✍️ PUBLICAR ARTIGO CANÔNICO ASSINADO ");
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+fn render_attach_modal(app: &App, frame: &mut Frame) {
+    let size = frame.area();
+    let area = centered_rect(50, 42, size);
+    frame.render_widget(Clear, area);
+
+    let primary_focus = to_ratatui_color(app.palette.primary_focus);
+    let border = to_ratatui_color(app.palette.border);
+    let text = to_ratatui_color(app.palette.text);
+    let muted = to_ratatui_color(app.palette.muted);
+
+    let items = [
+        ("1", "📄 Documento Criptografado (.pdf, .txt, .md)"),
+        ("2", "🖼️ Imagem / Foto (.png, .jpg, .webp)"),
+        ("3", "🎙️ Gravação de Áudio / Voz (.opus, .ogg)"),
+        ("4", "🔑 Chave Pública P2P / Onion v3 (.key, .pub)"),
+        ("5", "📦 Pacote de Dados Assinado (.tar.zst)"),
+    ];
+
+    let mut lines = vec![
+        Line::from(Span::styled("Selecione um arquivo para cifrar com Double Ratchet e enviar:", Style::default().fg(muted))),
+        Line::raw(""),
+    ];
+
+    for (idx, (num, label)) in items.iter().enumerate() {
+        let is_sel = idx == app.selected_attach_idx;
+        let style = if is_sel {
+            Style::default().fg(primary_focus).bg(to_ratatui_color(app.palette.elevated)).add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(text)
+        };
+        let prefix = if is_sel { "▶ " } else { "  " };
+        lines.push(Line::from(vec![
+            Span::styled(format!("{}[{}] ", prefix, num), style),
+            Span::styled(*label, style),
+        ]));
+    }
+
+    lines.push(Line::raw(""));
+    lines.push(Line::from(Span::styled("────────────────────────────────────────────", Style::default().fg(border))));
+    lines.push(Line::from(vec![
+        Span::styled("[1-5 / j/k]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled(" Selecionar  ·  ", Style::default().fg(muted)),
+        Span::styled("[Enter]", Style::default().fg(to_ratatui_color(app.palette.success)).add_modifier(Modifier::BOLD)),
+        Span::styled(" Anexar  ·  ", Style::default().fg(muted)),
+        Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
+        Span::styled(" Fechar", Style::default().fg(muted)),
+    ]));
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(primary_focus))
+        .title(" 📎 ENVIAR ANEXO / ARQUIVO ");
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+fn render_emoji_modal(app: &App, frame: &mut Frame) {
+    let size = frame.area();
+    let area = centered_rect(45, 38, size);
+    frame.render_widget(Clear, area);
+
+    let primary_focus = to_ratatui_color(app.palette.primary_focus);
+    let border = to_ratatui_color(app.palette.border);
+    let text = to_ratatui_color(app.palette.text);
+    let muted = to_ratatui_color(app.palette.muted);
+
+    let emojis = [
+        ("1", "🔒"), ("2", "⚡"), ("3", "👍"),
+        ("4", "🛡️"), ("5", "🚀"), ("6", "🖤"),
+        ("7", "💬"), ("8", "🔑"), ("9", "🌐"),
+    ];
+
+    let mut lines = vec![
+        Line::from(Span::styled("Selecione um emoji para inserir na mensagem:", Style::default().fg(muted))),
+        Line::raw(""),
+    ];
+
+    for chunk in emojis.chunks(3) {
+        let mut spans = Vec::new();
+        for (num, em) in chunk {
+            spans.push(Span::styled(format!("  [{}] {}   ", num, em), Style::default().fg(text).add_modifier(Modifier::BOLD)));
+        }
+        lines.push(Line::from(spans));
+        lines.push(Line::raw(""));
+    }
+
+    lines.push(Line::from(Span::styled("────────────────────────────────────────", Style::default().fg(border))));
+    lines.push(Line::from(vec![
+        Span::styled("[1-9]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled(" Inserir Direto  ·  ", Style::default().fg(muted)),
+        Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
+        Span::styled(" Fechar", Style::default().fg(muted)),
+    ]));
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(primary_focus))
+        .title(" 😊 SELECIONAR EMOJI / REAÇÃO ");
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+fn render_voice_modal(app: &App, frame: &mut Frame) {
+    let size = frame.area();
+    let area = centered_rect(50, 36, size);
+    frame.render_widget(Clear, area);
+
+    let primary_focus = to_ratatui_color(app.palette.primary_focus);
+    let border = to_ratatui_color(app.palette.border);
+    let text = to_ratatui_color(app.palette.text);
+    let muted = to_ratatui_color(app.palette.muted);
+    let success = to_ratatui_color(app.palette.success);
+
+    let lines = vec![
+        Line::from(Span::styled("Codec: Opus 128 kbps · Criptografia de ponta a ponta E2EE", Style::default().fg(muted))),
+        Line::raw(""),
+        Line::from(Span::styled("Forma de Onda de Áudio:", Style::default().fg(text).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("   ▂▃▅▆▇██▇▆▅▃▂    00:04 / 00:30", Style::default().fg(success).add_modifier(Modifier::BOLD))),
+        Line::raw(""),
+        Line::from(vec![
+            Span::styled("Status: ", Style::default().fg(muted)),
+            Span::styled("ÁUDIO PRONTO PARA DISPARO", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        ]),
+        Line::raw(""),
+        Line::from(Span::styled("────────────────────────────────────────────", Style::default().fg(border))),
+        Line::from(vec![
+            Span::styled("[Enter / s]", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+            Span::styled(" Enviar Voz  ·  ", Style::default().fg(muted)),
+            Span::styled("[Esc]", Style::default().fg(to_ratatui_color(app.palette.warning)).add_modifier(Modifier::BOLD)),
+            Span::styled(" Cancelar", Style::default().fg(muted)),
+        ]),
+    ];
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(primary_focus))
+        .title(" 🎙️ MENSAGEM DE VOZ P2P ");
+    frame.render_widget(Paragraph::new(lines).block(block), area);
 }

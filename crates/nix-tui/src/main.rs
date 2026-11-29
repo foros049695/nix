@@ -165,6 +165,211 @@ async fn run_app<B: ratatui::backend::Backend>(
                                 continue;
                             }
 
+                            // If New Group modal is open
+                            if app.show_new_group_modal {
+                                match key.code {
+                                    KeyCode::Esc => {
+                                        app.show_new_group_modal = false;
+                                    }
+                                    KeyCode::Tab => {
+                                        app.active_modal_field = (app.active_modal_field + 1) % 3;
+                                    }
+                                    KeyCode::BackTab => {
+                                        app.active_modal_field = if app.active_modal_field == 0 { 2 } else { app.active_modal_field - 1 };
+                                    }
+                                    KeyCode::Enter => {
+                                        let name = if app.new_group_name.trim().is_empty() { "Nova Comunidade P2P".to_string() } else { app.new_group_name.clone() };
+                                        let desc = if app.new_group_desc.trim().is_empty() { "Comunidade descentralizada E2EE".to_string() } else { app.new_group_desc.clone() };
+                                        let is_chan = app.new_group_is_channel;
+                                        app.create_group(&name, &desc, is_chan);
+                                        app.show_new_group_modal = false;
+                                    }
+                                    KeyCode::Backspace => {
+                                        if app.active_modal_field == 0 {
+                                            app.new_group_name.pop();
+                                        } else if app.active_modal_field == 1 {
+                                            app.new_group_desc.pop();
+                                        }
+                                    }
+                                    KeyCode::Char(' ') if app.active_modal_field == 2 => {
+                                        app.new_group_is_channel = !app.new_group_is_channel;
+                                    }
+                                    KeyCode::Char(c) => {
+                                        if app.active_modal_field == 0 {
+                                            app.new_group_name.push(c);
+                                        } else if app.active_modal_field == 1 {
+                                            app.new_group_desc.push(c);
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
+                            // If New Book modal is open
+                            if app.show_new_book_modal {
+                                match key.code {
+                                    KeyCode::Esc => {
+                                        app.show_new_book_modal = false;
+                                    }
+                                    KeyCode::Tab => {
+                                        app.active_modal_field = (app.active_modal_field + 1) % 2;
+                                    }
+                                    KeyCode::Enter => {
+                                        let title = app.new_book_title.clone();
+                                        let author = app.new_book_author.clone();
+                                        app.add_library_book(&title, &author);
+                                        app.show_new_book_modal = false;
+                                    }
+                                    KeyCode::Backspace => {
+                                        if app.active_modal_field == 0 {
+                                            app.new_book_title.pop();
+                                        } else {
+                                            app.new_book_author.pop();
+                                        }
+                                    }
+                                    KeyCode::Char(c) => {
+                                        if app.active_modal_field == 0 {
+                                            app.new_book_title.push(c);
+                                        } else {
+                                            app.new_book_author.push(c);
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
+                            // If New Article modal is open
+                            if app.show_new_article_modal {
+                                match key.code {
+                                    KeyCode::Esc => {
+                                        app.show_new_article_modal = false;
+                                    }
+                                    KeyCode::Tab => {
+                                        app.active_modal_field = (app.active_modal_field + 1) % 2;
+                                    }
+                                    KeyCode::Enter => {
+                                        let title = app.new_article_title.clone();
+                                        let claim = app.new_article_claim.clone();
+                                        app.add_archive_article(&title, &claim);
+                                        app.show_new_article_modal = false;
+                                    }
+                                    KeyCode::Backspace => {
+                                        if app.active_modal_field == 0 {
+                                            app.new_article_title.pop();
+                                        } else {
+                                            app.new_article_claim.pop();
+                                        }
+                                    }
+                                    KeyCode::Char(c) => {
+                                        if app.active_modal_field == 0 {
+                                            app.new_article_title.push(c);
+                                        } else {
+                                            app.new_article_claim.push(c);
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
+                            // If Attach modal is open
+                            if app.show_attach_modal {
+                                match key.code {
+                                    KeyCode::Esc | KeyCode::Char('q') => {
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Char('1') => {
+                                        app.add_chat_attachment("documento_assinado.pdf");
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Char('2') => {
+                                        app.add_chat_attachment("foto_criptografada.png");
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Char('3') => {
+                                        app.add_chat_attachment("audio_gravacao.opus");
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Char('4') => {
+                                        app.add_chat_attachment("chave_soberana.pub");
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Char('5') => {
+                                        app.add_chat_attachment("pacote_verificado.tar.zst");
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Enter => {
+                                        let items = [
+                                            "documento_assinado.pdf",
+                                            "foto_criptografada.png",
+                                            "audio_gravacao.opus",
+                                            "chave_soberana.pub",
+                                            "pacote_verificado.tar.zst",
+                                        ];
+                                        let selected = items.get(app.selected_attach_idx).unwrap_or(&"documento_assinado.pdf");
+                                        app.add_chat_attachment(selected);
+                                        app.show_attach_modal = false;
+                                    }
+                                    KeyCode::Down | KeyCode::Char('j') => {
+                                        app.selected_attach_idx = (app.selected_attach_idx + 1) % 5;
+                                    }
+                                    KeyCode::Up | KeyCode::Char('k') => {
+                                        app.selected_attach_idx = if app.selected_attach_idx == 0 { 4 } else { app.selected_attach_idx - 1 };
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
+                            // If Emoji modal is open
+                            if app.show_emoji_modal {
+                                match key.code {
+                                    KeyCode::Esc | KeyCode::Char('q') => {
+                                        app.show_emoji_modal = false;
+                                    }
+                                    KeyCode::Char('1') => { app.insert_chat_emoji(" 🔒 "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('2') => { app.insert_chat_emoji(" ⚡ "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('3') => { app.insert_chat_emoji(" 👍 "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('4') => { app.insert_chat_emoji(" 🛡️ "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('5') => { app.insert_chat_emoji(" 🚀 "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('6') => { app.insert_chat_emoji(" 🖤 "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('7') => { app.insert_chat_emoji(" 💬 "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('8') => { app.insert_chat_emoji(" 🔑 "); app.show_emoji_modal = false; }
+                                    KeyCode::Char('9') => { app.insert_chat_emoji(" 🌐 "); app.show_emoji_modal = false; }
+                                    KeyCode::Enter => {
+                                        let emojis = [" 🔒 ", " ⚡ ", " 👍 ", " 🛡️ ", " 🚀 ", " 🖤 ", " 💬 ", " 🔑 ", " 🌐 "];
+                                        let selected = emojis.get(app.selected_emoji_idx).unwrap_or(&" 🔒 ");
+                                        app.insert_chat_emoji(selected);
+                                        app.show_emoji_modal = false;
+                                    }
+                                    KeyCode::Down | KeyCode::Right | KeyCode::Char('j') => {
+                                        app.selected_emoji_idx = (app.selected_emoji_idx + 1) % 9;
+                                    }
+                                    KeyCode::Up | KeyCode::Left | KeyCode::Char('k') => {
+                                        app.selected_emoji_idx = if app.selected_emoji_idx == 0 { 8 } else { app.selected_emoji_idx - 1 };
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
+                            // If Voice modal is open
+                            if app.show_voice_modal {
+                                match key.code {
+                                    KeyCode::Esc | KeyCode::Char('q') => {
+                                        app.show_voice_modal = false;
+                                    }
+                                    KeyCode::Enter | KeyCode::Char('s') => {
+                                        app.send_chat_voice(5);
+                                        app.show_voice_modal = false;
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+
                             // Global shortcuts
                             if key.code == KeyCode::Char('?') {
                                 app.toggle_help();
@@ -271,13 +476,15 @@ async fn run_app<B: ratatui::backend::Backend>(
                                                         app.selected_conversation_idx = 0;
                                                     }
                                                     KeyCode::Char('c') => {
-                                                        app.add_chat_attachment("documento_assinado.pdf");
+                                                        app.show_attach_modal = true;
+                                                        app.selected_attach_idx = 0;
                                                     }
                                                     KeyCode::Char('e') => {
-                                                        app.insert_chat_emoji(" 🔒 ");
+                                                        app.show_emoji_modal = true;
+                                                        app.selected_emoji_idx = 0;
                                                     }
                                                     KeyCode::Char('v') => {
-                                                        app.send_chat_voice(5);
+                                                        app.show_voice_modal = true;
                                                     }
                                                     KeyCode::Down | KeyCode::Char('j') => {
                                                         let visible = app.visible_conversations();
@@ -306,7 +513,11 @@ async fn run_app<B: ratatui::backend::Backend>(
                                                         app.selected_group_idx = 0;
                                                     }
                                                     KeyCode::Char('n') | KeyCode::Char('+') => {
-                                                        app.create_group("Novo Grupo P2P", "Canal de conversação criptografada", false);
+                                                        app.show_new_group_modal = true;
+                                                        app.new_group_name.clear();
+                                                        app.new_group_desc.clear();
+                                                        app.new_group_is_channel = false;
+                                                        app.active_modal_field = 0;
                                                     }
                                                     KeyCode::Down | KeyCode::Char('j') => {
                                                         let visible = app.visible_groups();
@@ -335,8 +546,11 @@ async fn run_app<B: ratatui::backend::Backend>(
                                                         };
                                                         app.selected_book_idx = 0;
                                                     }
-                                                    KeyCode::Char('a') | KeyCode::Char('+') => {
-                                                        app.status_message = Some("Selecione um arquivo .CBZ/.EPUB para importar.".into());
+                                                    KeyCode::Char('a') | KeyCode::Char('+') | KeyCode::Char('n') => {
+                                                        app.show_new_book_modal = true;
+                                                        app.new_book_title.clear();
+                                                        app.new_book_author.clear();
+                                                        app.active_modal_field = 0;
                                                     }
                                                     KeyCode::Char('o') | KeyCode::Enter => {
                                                         let visible = app.visible_books();
@@ -428,14 +642,30 @@ async fn run_app<B: ratatui::backend::Backend>(
                                                         app.selected_category_idx = (app.selected_category_idx + 1) % app.download_categories.len();
                                                         app.selected_download_idx = 0;
                                                     }
-                                                    KeyCode::Char('a') | KeyCode::Char('i') | KeyCode::Enter => {
+                                                    KeyCode::Char('a') | KeyCode::Char('i') | KeyCode::Char('/') => {
+                                                        app.is_download_input_focused = true;
+                                                    }
+                                                    KeyCode::Char('m') => {
+                                                        app.download_search_input = "magnet:?xt=urn:btih:bafybeihsovereign7e3...".into();
                                                         app.is_download_input_focused = true;
                                                     }
                                                     KeyCode::Char('p') => {
                                                         app.toggle_download_pause();
                                                     }
-                                                    KeyCode::Char('d') => {
-                                                        app.delete_download_task();
+                                                    KeyCode::Char('d') | KeyCode::Enter => {
+                                                        if app.selected_category_idx <= 4 {
+                                                            let visible = app.visible_downloads();
+                                                            if let Some(&idx) = visible.get(app.selected_download_idx) {
+                                                                if let Some(task) = app.download_tasks.get_mut(idx) {
+                                                                    task.status = "Downloading".into();
+                                                                    task.progress_percent = 15;
+                                                                    task.speed_str = "12.8 MB/s".into();
+                                                                    app.status_message = Some(format!("Download de '{}' iniciado via {}!", task.name, task.source));
+                                                                }
+                                                            }
+                                                        } else {
+                                                            app.delete_download_task();
+                                                        }
                                                     }
                                                     KeyCode::Char('c') => {
                                                         app.clear_completed_downloads();
@@ -466,6 +696,12 @@ async fn run_app<B: ratatui::backend::Backend>(
                                                             ArchiveFilter::MyPublications => ArchiveFilter::All,
                                                         };
                                                         app.selected_article_idx = 0;
+                                                    }
+                                                    KeyCode::Char('n') | KeyCode::Char('+') => {
+                                                        app.show_new_article_modal = true;
+                                                        app.new_article_title.clear();
+                                                        app.new_article_claim.clear();
+                                                        app.active_modal_field = 0;
                                                     }
                                                     KeyCode::Down | KeyCode::Char('j') => {
                                                         if app.selected_article_idx + 1 < app.archive_articles.len() {

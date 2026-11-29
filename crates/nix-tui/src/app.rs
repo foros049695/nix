@@ -270,6 +270,9 @@ pub struct App {
     pub show_terms_modal: bool,
     pub show_moviebox_modal: bool,
     pub moviebox_tab: usize,
+    pub active_modal_field: usize,
+    pub selected_emoji_idx: usize,
+    pub selected_attach_idx: usize,
     pub show_new_group_modal: bool,
     pub new_group_name: String,
     pub new_group_desc: String,
@@ -707,29 +710,29 @@ impl App {
         let download_tasks = vec![
             DownloadItem {
                 id: 1,
-                name: "Oppenheimer (2023) [1080p] [YTS]".into(),
+                name: "Oppenheimer (2023) [1080p]".into(),
                 category: "Movies".into(),
                 size_str: "1.96 GB".into(),
                 progress_percent: 84,
                 speed_str: "14.2 MB/s".into(),
                 seed_leech: "1240:88".into(),
-                source: "YTS / BitTorrent".into(),
+                source: "YTS".into(),
                 status: "Downloading".into(),
             },
             DownloadItem {
                 id: 2,
-                name: "Dune: Part Two (2024) [2160p]".into(),
+                name: "Dune: Part Two (2024) [2160p 4K]".into(),
                 category: "Movies".into(),
                 size_str: "7.82 GB".into(),
                 progress_percent: 100,
                 speed_str: "0.0 KB/s".into(),
                 seed_leech: "910:41".into(),
-                source: "Torlink DHT".into(),
+                source: "YTS".into(),
                 status: "Seeding".into(),
             },
             DownloadItem {
                 id: 3,
-                name: "Breaking Bad S05E14 1080p EZTV".into(),
+                name: "Breaking Bad S05E14 1080p WEB-DL".into(),
                 category: "TV".into(),
                 size_str: "1.49 GB".into(),
                 progress_percent: 42,
@@ -740,7 +743,7 @@ impl App {
             },
             DownloadItem {
                 id: 4,
-                name: "[Erai-raws] Jujutsu Kaisen 1080p".into(),
+                name: "[Erai-raws] Jujutsu Kaisen S02E23".into(),
                 category: "Anime".into(),
                 size_str: "1.21 GB".into(),
                 progress_percent: 71,
@@ -751,13 +754,24 @@ impl App {
             },
             DownloadItem {
                 id: 5,
+                name: "Frieren: Beyond Journey's End - 28".into(),
+                category: "Anime".into(),
+                size_str: "1.30 GB".into(),
+                progress_percent: 0,
+                speed_str: "-".into(),
+                seed_leech: "-".into(),
+                source: "SUB".into(),
+                status: "Queued".into(),
+            },
+            DownloadItem {
+                id: 6,
                 name: "Debian-13-live-amd64-desktop.iso".into(),
-                category: "Downloads".into(),
+                category: "Games".into(),
                 size_str: "2.80 GB".into(),
                 progress_percent: 100,
                 speed_str: "0.0 KB/s".into(),
                 seed_leech: "80:10".into(),
-                source: "HTTP / aria2".into(),
+                source: "HTTP".into(),
                 status: "Seeding".into(),
             },
         ];
@@ -847,6 +861,9 @@ impl App {
             show_terms_modal: false,
             show_moviebox_modal: false,
             moviebox_tab: 0,
+            active_modal_field: 0,
+            selected_emoji_idx: 0,
+            selected_attach_idx: 0,
             show_new_group_modal: false,
             new_group_name: String::new(),
             new_group_desc: String::new(),
@@ -1098,6 +1115,59 @@ impl App {
     }
 
     // Library methods
+    pub fn add_library_book(&mut self, title: &str, author: &str) {
+        let title_clean = if title.trim().is_empty() { "Nova Obra Canônica" } else { title.trim() };
+        let author_clean = if author.trim().is_empty() { "Autor P2P / Comunidade" } else { author.trim() };
+        let book = LibraryBook {
+            title: title_clean.to_string(),
+            author: author_clean.to_string(),
+            publisher: "Nix Open Library / OPDS".into(),
+            isbn: format!("978-{:04}-{:04}", (Utc::now().timestamp_subsec_millis() % 9000) + 1000, (Utc::now().timestamp_subsec_nanos() % 9000) + 1000),
+            volume: "Vol. 1".into(),
+            chapters: 12,
+            read_chapters: 0,
+            format: "CBZ / EPUB".into(),
+            status: "Não lido".into(),
+            rating: 9.5,
+            synopsis: format!("Obra '{}' importada para o catálogo local soberano com indexação CBZ e preservação de metadados.", title_clean),
+            cover_lines: vec![
+                "┌───────────┐",
+                "│  BOOK     │",
+                "│  COVER    │",
+                "│  P2P      │",
+                "└───────────┘",
+            ],
+        };
+        self.library_books.insert(0, book);
+        self.selected_book_idx = 0;
+        self.status_message = Some(format!("Obra '{}' adicionada com sucesso ao BookManager!", title_clean));
+    }
+
+    pub fn add_archive_article(&mut self, title: &str, claim: &str) {
+        let title_clean = if title.trim().is_empty() { "Novo Manifesto Soberano" } else { title.trim() };
+        let claim_clean = if claim.trim().is_empty() { "Declaração canônica registrada e auditada pela rede." } else { claim.trim() };
+        let cid_hash: u64 = Utc::now().timestamp_nanos_opt().unwrap_or(0) as u64;
+        let article = ArchiveArticle {
+            cid: format!("bafybeih{:x}sovereignarchive7e3a9", cid_hash),
+            title: title_clean.to_string(),
+            author_key: self.local_identity.public_id.clone(),
+            date: Utc::now().format("%Y-%m-%d").to_string(),
+            claims: vec![
+                ArchiveClaim {
+                    id: "CLAIM-01".into(),
+                    statement: claim_clean.to_string(),
+                    status: "Auditada (Ed25519 OK)".into(),
+                },
+            ],
+            references: vec!["sha256:7f3b8a1c9... (Hash imutável de proveniência)".into()],
+            content: format!("# {}\n\n{}\n\n---\n*Assinado criptograficamente com chave soberana Ed25519.*", title_clean, claim_clean),
+            verified: true,
+        };
+        self.archive_articles.insert(0, article);
+        self.selected_article_idx = 0;
+        self.status_message = Some(format!("Artigo '{}' publicado e assinado com sucesso no Archive!", title_clean));
+    }
+
     pub fn visible_books(&self) -> Vec<usize> {
         self.library_books
             .iter()
@@ -1162,14 +1232,24 @@ impl App {
     // Downloads methods
     pub fn visible_downloads(&self) -> Vec<usize> {
         let cat = self.download_categories.get(self.selected_category_idx).copied().unwrap_or("All");
+        let search_term = self.download_search_input.trim().to_lowercase();
         self.download_tasks
             .iter()
             .enumerate()
-            .filter(|(_, d)| match cat {
-                "All" => true,
-                "Seeding" => d.status == "Seeding",
-                "Downloads" => d.status == "Downloading" || d.status == "Paused",
-                other => d.category.eq_ignore_ascii_case(other),
+            .filter(|(_, d)| {
+                let matches_cat = match cat {
+                    "All" => true,
+                    "Seeding" => d.status == "Seeding",
+                    "Downloads" => d.status == "Downloading" || d.status == "Paused",
+                    other => d.category.eq_ignore_ascii_case(other),
+                };
+                if !matches_cat {
+                    return false;
+                }
+                if !search_term.is_empty() {
+                    return d.name.to_lowercase().contains(&search_term) || d.source.to_lowercase().contains(&search_term);
+                }
+                true
             })
             .map(|(idx, _)| idx)
             .collect()
@@ -1383,15 +1463,17 @@ impl App {
                         }
                         // Input bar buttons
                         if hit_test(self.rects.chat_attach_btn, col, row) {
-                            self.add_chat_attachment("documento_assinado.pdf");
+                            self.show_attach_modal = true;
+                            self.selected_attach_idx = 0;
                             return;
                         }
                         if hit_test(self.rects.chat_emoji_btn, col, row) {
-                            self.insert_chat_emoji(" 🔒 ");
+                            self.show_emoji_modal = true;
+                            self.selected_emoji_idx = 0;
                             return;
                         }
                         if hit_test(self.rects.chat_mic_btn, col, row) {
-                            self.send_chat_voice(5);
+                            self.show_voice_modal = true;
                             return;
                         }
                         if hit_test(self.rects.chat_send_btn, col, row) {
@@ -1420,7 +1502,11 @@ impl App {
                             }
                         }
                         if hit_test(self.rects.group_create_btn, col, row) {
-                            self.create_group("Novo Grupo Seguro", "Grupo descentralizado E2EE", false);
+                            self.show_new_group_modal = true;
+                            self.new_group_name.clear();
+                            self.new_group_desc.clear();
+                            self.new_group_is_channel = false;
+                            self.active_modal_field = 0;
                             return;
                         }
                     }
@@ -1440,7 +1526,10 @@ impl App {
                             }
                         }
                         if hit_test(self.rects.lib_add_btn, col, row) {
-                            self.status_message = Some("Selecione um arquivo .CBZ ou .EPUB para importar.".into());
+                            self.show_new_book_modal = true;
+                            self.new_book_title.clear();
+                            self.new_book_author.clear();
+                            self.active_modal_field = 0;
                             return;
                         }
                         if hit_test(self.rects.lib_scan_btn, col, row) {
@@ -1556,7 +1645,10 @@ impl App {
                             }
                         }
                         if hit_test(self.rects.archive_new_btn, col, row) {
-                            self.status_message = Some("Novo artigo canônico criado em ~/.local/share/nix/archive".into());
+                            self.show_new_article_modal = true;
+                            self.new_article_title.clear();
+                            self.new_article_claim.clear();
+                            self.active_modal_field = 0;
                             return;
                         }
                     }
