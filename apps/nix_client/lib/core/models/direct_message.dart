@@ -3,7 +3,8 @@ import 'message.dart';
 import 'member.dart';
 
 enum HomeSubTab {
-  cardId,          // Estado inicial vazio / Gerenciamento do Card ID
+  dashboard,       // TUI Sovereign Dashboard (Section 8: 01 Home)
+  cardId,          // Estado / Pré-visualização do Pager 3D e Card ID
   friends,         // Amigos verificados
   requests,        // Solicitações de contato (com hover preview restrito a avatar/nome)
   moneroP2p,       // Monero Non-Custodial P2P Marketplace

@@ -121,8 +121,16 @@ class HomeSidebar extends StatelessWidget {
                   ),
                 _navTile(
                   context,
+                  icon: Icons.dashboard_outlined,
+                  label: 'Dashboard TUI',
+                  isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
+                      activeTab == HomeSubTab.dashboard,
+                  onTap: () => nixState.selectHomeSubTab(HomeSubTab.dashboard),
+                ),
+                _navTile(
+                  context,
                   icon: Icons.badge_outlined,
-                  label: 'Pager (Identidade)',
+                  label: 'Pager 3D (Card ID)',
                   isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
                       activeTab == HomeSubTab.cardId,
                   onTap: () => nixState.selectHomeSubTab(HomeSubTab.cardId),

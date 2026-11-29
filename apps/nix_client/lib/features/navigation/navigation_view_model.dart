@@ -23,7 +23,7 @@ class NavigationViewModel extends ChangeNotifier {
 
   NavigationViewModel({
     NixActiveArea initialArea = NixActiveArea.spaces,
-    HomeSubTab initialSubTab = HomeSubTab.cardId,
+    HomeSubTab initialSubTab = HomeSubTab.dashboard,
     String initialFolderId = 'all',
     ConversationFilter initialFilter = ConversationFilter.all,
   })  : _activeArea = initialArea,

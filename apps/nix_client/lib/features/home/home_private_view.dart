@@ -18,6 +18,7 @@ import '../chat/message_timeline.dart';
 import '../navigation/interface_wallpaper_layer.dart';
 import '../profile/pager_profile.dart';
 import '../profile/peer_card_id_dialog.dart';
+import 'nix_home_dashboard.dart';
 
 /// Área Principal de Conversas Privadas (Home).
 /// Quando vazia (sem conversa/aba secundária selecionada), é preenchida pelo CARD ID.
@@ -103,6 +104,13 @@ class _HomePrivateViewState extends State<HomePrivateView> {
 
   Widget _buildStageContent(NixState state, HomeSubTab tab) {
     switch (tab) {
+      case HomeSubTab.dashboard:
+        return NixHomeDashboard(
+          key: const ValueKey('home_stage_dashboard'),
+          onOpenCardId: () => state.selectHomeSubTab(HomeSubTab.cardId),
+          onOpenSettings: () => state.openProfileOverlay(startInSettings: true),
+        );
+
       case HomeSubTab.cardId:
         return PagerProfile(
           key: const ValueKey('home_stage_card_id'),
@@ -112,8 +120,9 @@ class _HomePrivateViewState extends State<HomePrivateView> {
       case HomeSubTab.directChat:
         final dm = state.selectedDm;
         if (dm == null) {
-          return PagerProfile(
-            key: const ValueKey('home_stage_fallback_card'),
+          return NixHomeDashboard(
+            key: const ValueKey('home_stage_fallback_dashboard'),
+            onOpenCardId: () => state.selectHomeSubTab(HomeSubTab.cardId),
             onOpenSettings: () => state.openProfileOverlay(startInSettings: true),
           );
         }

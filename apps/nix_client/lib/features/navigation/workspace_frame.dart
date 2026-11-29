@@ -20,6 +20,7 @@ import 'spaces_dock.dart';
 import 'window_title_bar.dart';
 
 enum WorkspaceTab {
+  home('Início', Icons.dashboard_outlined, Icons.dashboard_rounded),
   chats('Conversas', Icons.chat_bubble_outline_rounded,
       Icons.chat_bubble_rounded),
   spaces('Grupos', Icons.forum_outlined, Icons.forum_rounded),
@@ -35,7 +36,7 @@ enum WorkspaceTab {
   final IconData icon;
   final IconData activeIcon;
 
-  static const mobileTabs = [chats, spaces, media, archive, market];
+  static const mobileTabs = [home, chats, spaces, media, archive, market];
 
   static WorkspaceTab forArea(NixActiveArea area) => switch (area) {
         NixActiveArea.spaces => spaces,
@@ -48,6 +49,8 @@ enum WorkspaceTab {
 
   void open(NixState state) {
     switch (this) {
+      case home:
+        state.openHomePrivateArea(resetToDashboard: true);
       case chats:
         state.openHomePrivateArea();
       case spaces:

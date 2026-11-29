@@ -71,6 +71,11 @@ class NixColors {
       _scheme.isLight ? const Color(0xFF059669) : const Color(0xFF10B981);
   static Color get securityShield => trustBadgeVerified;
 
+  // Next Generation Design System Semantic Colors (Section 6.1)
+  static Color get semanticSuccess => const Color(0xFF79D8A4);
+  static Color get semanticWarning => const Color(0xFFEAC16A);
+  static Color get semanticError => const Color(0xFFF16A73);
+
   // Acentos Reativos ao Tema
   static Color get accentPrimary => _palette.primaryAccent;
   static Color get accentSecondary => _palette.secondaryAccent;

@@ -80,33 +80,33 @@ class NixSurfaceScheme {
 
   bool get isLight => brightness == Brightness.light;
 
-  /// Superfícies escuras de grafite e violeta.
+  /// Superfícies escuras de grafite e violeta (Nix Violet Next Generation).
   static const NixSurfaceScheme darkYellow = NixSurfaceScheme(
     brightness: Brightness.dark,
-    label: 'Nix Violeta',
-    background: Color(0xFF100C17),
-    surfaceDock: Color(0xFF15101E),
-    surfaceSidebar: Color(0xFF1C1628),
-    surfaceCard: Color(0xFF1C1628),
-    surfaceCardHover: Color(0xFF2A1E3C),
-    surfaceElevated: Color(0xFF302145),
-    surfaceElevatedHigh: Color(0xFF392B4E),
-    surfaceActive: Color(0xFF302145),
-    surfaceInput: Color(0xFF140F1E),
-    surfaceBorder: Color(0x38796B94),
+    label: 'Nix Violet',
+    background: Color(0xFF09070F),
+    surfaceDock: Color(0xFF13101C),
+    surfaceSidebar: Color(0xFF13101C),
+    surfaceCard: Color(0xFF1D1628),
+    surfaceCardHover: Color(0xFF281E38),
+    surfaceElevated: Color(0xFF1D1628),
+    surfaceElevatedHigh: Color(0xFF281E38),
+    surfaceActive: Color(0xFF322346),
+    surfaceInput: Color(0xFF13101C),
+    surfaceBorder: Color(0xFF443158),
     surfaceBorderStrong: Color(0xFF675682),
-    surfaceDivider: Color(0x426B567E),
-    messageReceived: Color(0xFF1C1628),
-    messageSent: Color(0xFF302145),
-    messageHighlight: Color(0xFF49346A),
-    textPrimary: Color(0xFFFFFFFF),
+    surfaceDivider: Color(0x33443158),
+    messageReceived: Color(0xFF1D1628),
+    messageSent: Color(0xFF281E38),
+    messageHighlight: Color(0xFF443158),
+    textPrimary: Color(0xFFF0EBF7),
     textSecondary: Color(0xFFDBD0E9),
-    textMuted: Color(0xFFC3B6D6),
-    textDim: Color(0xFFAFA1C7),
+    textMuted: Color(0xFF91879F),
+    textDim: Color(0xFF756A85),
     textDisabled: Color(0x45B7BAC4),
-    iconPrimary: Color(0xFFFFFFFF),
+    iconPrimary: Color(0xFFF0EBF7),
     iconSecondary: Color(0xFFDBD0E9),
-    iconMuted: Color(0xFFC3B6D6),
+    iconMuted: Color(0xFF91879F),
   );
 
   /// Tema 2 — Nix Light Yellow (Especificação V4 Oficial)
@@ -220,19 +220,19 @@ class NixPalette {
   static const NixPalette violet = NixPalette(
     type: NixPaletteType.violet,
     name: 'Nix Violet',
-    primaryAccent: Color(0xFF8B5CF6),
-    secondaryAccent: Color(0xFFA78BFA),
-    subtleAccent: Color(0xFF7C3AED),
-    glowColor: Color(0x338B5CF6),
+    primaryAccent: Color(0xFFA786F5),
+    secondaryAccent: Color(0xFFC5AAFF),
+    subtleAccent: Color(0xFF8B5CF6),
+    glowColor: Color(0x38A786F5),
   );
 
   static const NixPalette terminal = NixPalette(
     type: NixPaletteType.terminal,
-    name: 'Verde / Roxo',
-    primaryAccent: Color(0xFF69E6AF),
-    secondaryAccent: Color(0xFFBBA1FF),
+    name: 'Nix CRT Green',
+    primaryAccent: Color(0xFF79D8A4),
+    secondaryAccent: Color(0xFF69E6AF),
     subtleAccent: Color(0xFF46AE80),
-    glowColor: Color(0x3869E6AF),
+    glowColor: Color(0x3879D8A4),
   );
 
   static const NixPalette blue = NixPalette(
@@ -247,19 +247,19 @@ class NixPalette {
   static const NixPalette crimson = NixPalette(
     type: NixPaletteType.crimson,
     name: 'Nix Crimson',
-    primaryAccent: Color(0xFFEF4444),
+    primaryAccent: Color(0xFFF16A73),
     secondaryAccent: Color(0xFFF87171),
     subtleAccent: Color(0xFFDC2626),
-    glowColor: Color(0x33EF4444),
+    glowColor: Color(0x33F16A73),
   );
 
   static const NixPalette amber = NixPalette(
     type: NixPaletteType.amber,
     name: 'Nix Amber',
-    primaryAccent: Color(0xFFF59E0B),
+    primaryAccent: Color(0xFFEAC16A),
     secondaryAccent: Color(0xFFFBBF24),
     subtleAccent: Color(0xFFD97706),
-    glowColor: Color(0x33F59E0B),
+    glowColor: Color(0x33EAC16A),
   );
 
   static const NixPalette rose = NixPalette(

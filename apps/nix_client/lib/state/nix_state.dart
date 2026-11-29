@@ -275,7 +275,7 @@ class NixState extends ChangeNotifier {
   SecurityContext _securityContext = const SecurityContext(myPersona: 'NX-7E3A');
 
   NixActiveArea _activeArea = NixActiveArea.spaces;
-  HomeSubTab _homeSubTab = HomeSubTab.cardId;
+  HomeSubTab _homeSubTab = HomeSubTab.dashboard;
   DirectMessageThread? _selectedDm;
   ForumPost? _selectedForumPost;
 
@@ -2744,7 +2744,7 @@ class NixState extends ChangeNotifier {
       ),
     ];
     _selectedDm = _directMessages.first;
-    _homeSubTab = HomeSubTab.cardId;
+    _homeSubTab = HomeSubTab.dashboard;
     _activeArea = NixActiveArea.homePrivate;
   }
 
@@ -3390,11 +3390,14 @@ class NixState extends ChangeNotifier {
 
   // ================= NAVEGAÇÃO DE ÁREAS =================
 
-  void openHomePrivateArea({bool resetToCardId = false}) {
+  void openHomePrivateArea({bool resetToDashboard = false, bool resetToCardId = false}) {
     _activeArea = NixActiveArea.homePrivate;
     _activeFolderId = 'private';
     if (resetToCardId) {
       _homeSubTab = HomeSubTab.cardId;
+      _selectedDm = null;
+    } else if (resetToDashboard) {
+      _homeSubTab = HomeSubTab.dashboard;
       _selectedDm = null;
     }
     _clearTransientMessageModes();

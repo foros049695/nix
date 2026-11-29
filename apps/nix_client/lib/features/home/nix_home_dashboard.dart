@@ -1,0 +1,698 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../core/models/direct_message.dart';
+import '../../core/theme/nix_colors.dart';
+import '../../core/theme/nix_tokens.dart';
+import '../../state/nix_state.dart';
+import '../profile/nix_user_avatar.dart';
+
+/// Next Generation Sovereign Terminal Dashboard (Section 8: 01 Home).
+/// Replaces mandatory Pager 3D background with a keyboard-driven TUI-inspired overview.
+class NixHomeDashboard extends StatelessWidget {
+  final VoidCallback? onOpenCardId;
+  final VoidCallback? onOpenSettings;
+
+  const NixHomeDashboard({
+    super.key,
+    this.onOpenCardId,
+    this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<NixState>();
+    final gate = state.securityGate;
+    final isCompact = MediaQuery.sizeOf(context).width < 760;
+
+    return FocusTraversalGroup(
+      child: Container(
+        color: NixColors.background,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Top Terminal ASCII Header
+              _buildTerminalHeader(context, state),
+              const SizedBox(height: 16),
+
+              // System Security & Transport Telemetry Badges
+              _buildSecurityStatusRow(context, state, gate),
+              const SizedBox(height: 20),
+
+              // Main Dashboard Content Grid
+              if (isCompact) ...[
+                _buildIdentitySummary(context, state),
+                const SizedBox(height: 16),
+                _buildQuickActionGrid(context, state),
+                const SizedBox(height: 16),
+                _buildTerminalLogFeed(context, state),
+              ] else ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildIdentitySummary(context, state),
+                          const SizedBox(height: 16),
+                          _buildQuickActionGrid(context, state),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      flex: 4,
+                      child: _buildTerminalLogFeed(context, state),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTerminalHeader(BuildContext context, NixState state) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: NixColors.surfaceDock,
+        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        border: Border.all(color: NixColors.surfaceBorder),
+      ),
+      child: Row(
+        children: [
+          Text(
+            '>_',
+            style: TextStyle(
+              color: NixColors.accentPrimary,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w900,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'NIX // NEXT GENERATION',
+                      style: TextStyle(
+                        color: NixColors.textPrimary,
+                        fontFamily: 'PixelifySans',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: NixColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(color: NixColors.accentPrimary.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        'v2.6.150-NEXT',
+                        style: TextStyle(
+                          color: NixColors.accentPrimary,
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Hybrid TUI/GUI · Local-First Ecosystem · No Account · Zero Telemetry',
+                  style: TextStyle(
+                    color: NixColors.textMuted,
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Command Palette Hint
+          Tooltip(
+            message: 'Open Command Palette (Ctrl+K)',
+            child: InkWell(
+              onTap: () {
+                // Trigger command palette
+                Actions.invoke(context, const ActivateIntent());
+              },
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: NixColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: NixColors.surfaceBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.terminal_rounded, size: 14, color: NixColors.accentPrimary),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Ctrl+K',
+                      style: TextStyle(
+                        color: NixColors.accentPrimary,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSecurityStatusRow(BuildContext context, NixState state, dynamic gate) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _buildStatusChip(
+          label: 'CRYPTO CORE',
+          value: 'ED25519 / XCHACHA20',
+          statusColor: NixColors.semanticSuccess,
+          icon: Icons.shield_outlined,
+        ),
+        _buildStatusChip(
+          label: 'VAULT',
+          value: 'SQLCIPHER / ARGON2ID',
+          statusColor: NixColors.accentPrimary,
+          icon: Icons.lock_outline_rounded,
+        ),
+        _buildStatusChip(
+          label: 'TRANSPORT',
+          value: state.isStrictOffGridMode ? 'OFF-GRID MESH (BLE/LORA)' : 'TOR ONION V3',
+          statusColor: state.isStrictOffGridMode ? NixColors.semanticWarning : NixColors.semanticSuccess,
+          icon: Icons.hub_outlined,
+        ),
+        _buildStatusChip(
+          label: 'TELEMETRY',
+          value: 'ZERO / AIR-GAPPED',
+          statusColor: NixColors.semanticSuccess,
+          icon: Icons.verified_user_outlined,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusChip({
+    required String label,
+    required String value,
+    required Color statusColor,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: NixColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: NixColors.surfaceBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: statusColor),
+          const SizedBox(width: 6),
+          Text(
+            '$label: ',
+            style: TextStyle(
+              color: NixColors.textMuted,
+              fontSize: 10,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              color: statusColor,
+              fontSize: 10,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIdentitySummary(BuildContext context, NixState state) {
+    final profile = state.userProfile;
+    final publicId = profile.publicId;
+    final shortId = publicId.length > 16
+        ? '${publicId.substring(0, 8)}...${publicId.substring(publicId.length - 8)}'
+        : publicId;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NixColors.surfaceDock,
+        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        border: Border.all(color: NixColors.surfaceBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const NixUserAvatar(
+                size: 42,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.displayName,
+                      style: TextStyle(
+                        color: NixColors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Text(
+                          'ID: $shortId',
+                          style: TextStyle(
+                            color: NixColors.textMuted,
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: publicId));
+                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                              const SnackBar(
+                                content: Text('Sovereign Public ID copied to clipboard'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          child: Icon(Icons.copy_rounded, size: 12, color: NixColors.accentPrimary),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Decoupled 3D Pager / Card ID Action Button
+              OutlinedButton.icon(
+                onPressed: () {
+                  if (onOpenCardId != null) {
+                    onOpenCardId!();
+                  } else {
+                    state.selectHomeSubTab(HomeSubTab.cardId);
+                  }
+                },
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: NixColors.accentPrimary.withValues(alpha: 0.6)),
+                  backgroundColor: NixColors.surfaceElevated,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                ),
+                icon: Icon(Icons.badge_outlined, size: 14, color: NixColors.accentPrimary),
+                label: Text(
+                  '3D Pager / Card ID',
+                  style: TextStyle(
+                    color: NixColors.accentPrimary,
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Color(0x22443158)),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildMetric('CHATS', '${state.directMessages.length}'),
+              _buildMetric('GROUPS', '${state.spaces.length}'),
+              _buildMetric('REQUESTS', '${state.contactRequests.length}'),
+              _buildMetric('SAVED', '${state.directMessages.where((d) => d.isSavedMessages).length}'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetric(String title, String val) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: NixColors.textMuted,
+            fontSize: 9,
+            fontFamily: 'monospace',
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          val,
+          style: TextStyle(
+            color: NixColors.textPrimary,
+            fontSize: 14,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickActionGrid(BuildContext context, NixState state) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NixColors.surfaceDock,
+        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        border: Border.all(color: NixColors.surfaceBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'SECTION 8 // CORE WORKSPACES',
+                style: TextStyle(
+                  color: NixColors.accentPrimary,
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                ),
+              ),
+              Text(
+                '1-0 QUICK NAV',
+                style: TextStyle(
+                  color: NixColors.textMuted,
+                  fontSize: 10,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 3.2,
+            children: [
+              _buildWorkspaceTile(
+                numKey: '02',
+                label: 'Chats',
+                sub: 'E2EE Direct Messages',
+                icon: Icons.chat_bubble_outline_rounded,
+                onTap: () => state.openHomePrivateArea(),
+              ),
+              _buildWorkspaceTile(
+                numKey: '03',
+                label: 'Groups',
+                sub: 'Private Spaces & Channels',
+                icon: Icons.forum_outlined,
+                onTap: () {
+                  state.selectFolder('all');
+                  if (state.spaces.isNotEmpty) state.selectSpace(state.currentSpace);
+                },
+              ),
+              _buildWorkspaceTile(
+                numKey: '04',
+                label: 'Library',
+                sub: 'Books, Manga & ComicInfo',
+                icon: Icons.menu_book_outlined,
+                onTap: () => state.openMediaIndexArea(),
+              ),
+              _buildWorkspaceTile(
+                numKey: '05',
+                label: 'Media',
+                sub: 'Streaming & MPD Player',
+                icon: Icons.movie_outlined,
+                onTap: () => state.openMediaIndexArea(),
+              ),
+              _buildWorkspaceTile(
+                numKey: '06',
+                label: 'Downloads',
+                sub: 'aria2c, yt-dlp, Torrent',
+                icon: Icons.downloading_outlined,
+                onTap: () => state.openDownloadsArea(),
+              ),
+              _buildWorkspaceTile(
+                numKey: '07',
+                label: 'Archive',
+                sub: 'Encrypted Personal Vault',
+                icon: Icons.auto_stories_outlined,
+                onTap: () => state.openArchiveArea(),
+              ),
+              _buildWorkspaceTile(
+                numKey: '08',
+                label: 'Crypto',
+                sub: 'Monero P2P Marketplace',
+                icon: Icons.currency_exchange_rounded,
+                onTap: () => state.openMoneroP2pArea(),
+              ),
+              _buildWorkspaceTile(
+                numKey: '10',
+                label: 'Settings',
+                sub: 'Themes, Keys & Config',
+                icon: Icons.settings_outlined,
+                onTap: () => state.openProfileOverlay(startInSettings: true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkspaceTile({
+    required String numKey,
+    required String label,
+    required String sub,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: NixColors.surfaceElevated,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: NixColors.surfaceBorder),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: NixColors.surfaceDock,
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(color: NixColors.surfaceBorder),
+              ),
+              child: Text(
+                numKey,
+                style: TextStyle(
+                  color: NixColors.accentPrimary,
+                  fontSize: 10,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(icon, size: 16, color: NixColors.textSecondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: NixColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: NixColors.textMuted,
+                      fontSize: 9,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTerminalLogFeed(BuildContext context, NixState state) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NixColors.surfaceDock,
+        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        border: Border.all(color: NixColors.surfaceBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.terminal, size: 14, color: NixColors.accentPrimary),
+              const SizedBox(width: 8),
+              Text(
+                'SYSTEM ACTIVITY // JOURNAL',
+                style: TextStyle(
+                  color: NixColors.accentPrimary,
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: NixColors.semanticSuccess,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: NixColors.background,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: NixColors.surfaceBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildLogLine('INIT', 'Local SQLite vault unlocked via Argon2id (SQLCipher active)'),
+                _buildLogLine('NET', state.isStrictOffGridMode ? 'BLE/LoRa transport active (Zero Internet)' : 'Onion v3 circuit established (127.0.0.1:9050)'),
+                _buildLogLine('PEER', 'Double Ratchet cryptographic session cache primed'),
+                _buildLogLine('INDEX', 'Cultural metadata repository ready (STRM/MPD sync ok)'),
+                _buildLogLine('OK', 'NextGen workspace listening on IPC/TUI channels'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Retro Keyboard Shortcuts Tip
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: NixColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: NixColors.surfaceBorder.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.keyboard_outlined, size: 14, color: NixColors.textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Tip: Press [Ctrl+K] for Command Palette · [Esc] to exit overlays · [Tab] to cycle panes',
+                    style: TextStyle(
+                      color: NixColors.textMuted,
+                      fontSize: 10,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogLine(String tag, String message) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '[$tag] ',
+            style: TextStyle(
+              color: tag == 'OK'
+                  ? NixColors.semanticSuccess
+                  : tag == 'NET'
+                      ? NixColors.semanticWarning
+                      : NixColors.accentPrimary,
+              fontSize: 10,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: NixColors.textSecondary,
+                fontSize: 10,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

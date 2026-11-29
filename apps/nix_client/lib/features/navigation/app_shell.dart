@@ -41,6 +41,7 @@ import 'floating_workspace_bar.dart';
 import 'spaces_dock.dart';
 import 'workspace_frame.dart';
 import 'workspace_image.dart';
+import 'command_palette.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -291,13 +292,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   child: shellScaffold,
                 );
 
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: effectiveShell,
+          return CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+                NixCommandPalette.show(context, nixState);
+              },
+              const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
+                NixCommandPalette.show(context, nixState);
+              },
+            },
+            child: Focus(
+              autofocus: true,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: effectiveShell,
+                  ),
+                  if (nixState.isProfileOverlayOpen) const ProfileOverlay(),
+                ],
               ),
-              if (nixState.isProfileOverlayOpen) const ProfileOverlay(),
-            ],
+            ),
           );
         },
       ),
