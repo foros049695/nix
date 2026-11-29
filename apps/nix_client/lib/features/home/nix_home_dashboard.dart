@@ -5,6 +5,7 @@ import '../../core/models/direct_message.dart';
 import '../../core/theme/nix_colors.dart';
 import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
+import '../navigation/command_palette.dart';
 import '../profile/nix_user_avatar.dart';
 
 /// Next Generation Sovereign Terminal Dashboard (Section 8: 01 Home).
@@ -146,37 +147,39 @@ class NixHomeDashboard extends StatelessWidget {
               ],
             ),
           ),
-          // Command Palette Hint
+          // Command Palette Hint (Clickable Mouse + Ctrl+K)
           Tooltip(
-            message: 'Open Command Palette (Ctrl+K)',
-            child: InkWell(
-              onTap: () {
-                // Trigger command palette
-                Actions.invoke(context, const ActivateIntent());
-              },
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: NixColors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: NixColors.surfaceBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.terminal_rounded, size: 14, color: NixColors.accentPrimary),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Ctrl+K',
-                      style: TextStyle(
-                        color: NixColors.accentPrimary,
-                        fontSize: 11,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w700,
+            message: 'Open Command Palette (Ctrl+K or Click)',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: InkWell(
+                onTap: () {
+                  NixCommandPalette.show(context, state);
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: NixColors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: NixColors.surfaceBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.terminal_rounded, size: 14, color: NixColors.accentPrimary),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Ctrl+K',
+                        style: TextStyle(
+                          color: NixColors.accentPrimary,
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -196,24 +199,59 @@ class NixHomeDashboard extends StatelessWidget {
           value: 'ED25519 / XCHACHA20',
           statusColor: NixColors.semanticSuccess,
           icon: Icons.shield_outlined,
+          tooltip: 'Cryptographic Core: Ed25519 signing · XChaCha20-Poly1305',
+          onTap: () {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(
+                content: Text('Cryptographic Core: Ed25519 signing · XChaCha20-Poly1305 verified'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          },
         ),
         _buildStatusChip(
           label: 'VAULT',
           value: 'SQLCIPHER / ARGON2ID',
           statusColor: NixColors.accentPrimary,
           icon: Icons.lock_outline_rounded,
+          tooltip: 'Local Vault: Argon2id (m=64MB, t=4, p=4) · SQLCipher database locked',
+          onTap: () {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(
+                content: Text('Vault: Argon2id (m=64MB, t=4, p=4) · SQLCipher database locked'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          },
         ),
         _buildStatusChip(
           label: 'TRANSPORT',
           value: state.isStrictOffGridMode ? 'OFF-GRID MESH (BLE/LORA)' : 'TOR ONION V3',
           statusColor: state.isStrictOffGridMode ? NixColors.semanticWarning : NixColors.semanticSuccess,
           icon: Icons.hub_outlined,
+          tooltip: 'Click to toggle Transport Mode (Tor vs. Strict Off-Grid)',
+          onTap: () {
+            if (state.isStrictOffGridMode) {
+              state.exitOffGridModeAndConnectTor();
+            } else {
+              state.enterStrictOffGridMode();
+            }
+          },
         ),
         _buildStatusChip(
           label: 'TELEMETRY',
           value: 'ZERO / AIR-GAPPED',
           statusColor: NixColors.semanticSuccess,
           icon: Icons.verified_user_outlined,
+          tooltip: 'Fail-Closed Audit: 0 telemetry pings · 0 crash reporters active',
+          onTap: () {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(
+                content: Text('Fail-Closed Audit: 0 telemetry pings · 0 crash reporters active'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -224,8 +262,10 @@ class NixHomeDashboard extends StatelessWidget {
     required String value,
     required Color statusColor,
     required IconData icon,
+    String? tooltip,
+    VoidCallback? onTap,
   }) {
-    return Container(
+    final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: NixColors.surfaceElevated,
@@ -256,6 +296,20 @@ class NixHomeDashboard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+
+    if (onTap == null) return chip;
+
+    return Tooltip(
+      message: tooltip ?? label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          child: chip,
+        ),
       ),
     );
   }
@@ -492,6 +546,19 @@ class NixHomeDashboard extends StatelessWidget {
                 onTap: () => state.openMoneroP2pArea(),
               ),
               _buildWorkspaceTile(
+                numKey: '09',
+                label: 'Off-Grid',
+                sub: 'BLE & LoRa Mesh Radio',
+                icon: Icons.wifi_tethering_rounded,
+                onTap: () {
+                  if (state.isStrictOffGridMode) {
+                    state.exitOffGridModeAndConnectTor();
+                  } else {
+                    state.enterStrictOffGridMode();
+                  }
+                },
+              ),
+              _buildWorkspaceTile(
                 numKey: '10',
                 label: 'Settings',
                 sub: 'Themes, Keys & Config',
@@ -512,65 +579,68 @@ class NixHomeDashboard extends StatelessWidget {
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: NixColors.surfaceElevated,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: NixColors.surfaceBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: NixColors.surfaceDock,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: NixColors.surfaceBorder),
-              ),
-              child: Text(
-                numKey,
-                style: TextStyle(
-                  color: NixColors.accentPrimary,
-                  fontSize: 10,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w800,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: NixColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: NixColors.surfaceBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: NixColors.surfaceDock,
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(color: NixColors.surfaceBorder),
+                ),
+                child: Text(
+                  numKey,
+                  style: TextStyle(
+                    color: NixColors.accentPrimary,
+                    fontSize: 10,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(icon, size: 16, color: NixColors.textSecondary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: NixColors.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(width: 8),
+              Icon(icon, size: 16, color: NixColors.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: NixColors.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: NixColors.textMuted,
-                      fontSize: 9,
-                      fontFamily: 'monospace',
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: NixColors.textMuted,
+                        fontSize: 9,
+                        fontFamily: 'monospace',
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

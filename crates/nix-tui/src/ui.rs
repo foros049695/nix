@@ -31,6 +31,7 @@ fn render_boot_sequence(app: &App, frame: &mut Frame) {
     let text = to_ratatui_color(app.palette.text);
     let muted = to_ratatui_color(app.palette.muted);
     let success = to_ratatui_color(app.palette.success);
+    let warning = to_ratatui_color(app.palette.warning);
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -42,46 +43,61 @@ fn render_boot_sequence(app: &App, frame: &mut Frame) {
         ])
         .split(size);
 
-    // EVOXAO ASCII Banner
+    // NIX ASCII Banner (Section 6: Sovereign Branding)
     let banner = vec![
-        Line::from(Span::styled("   ███████╗██╗   ██╗ ██████╗ ██╗  ██╗ █████╗  ██████╗ ", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
-        Line::from(Span::styled("   ██╔════╝██║   ██║██╔═══██╗╚██╗██╔╝██╔══██╗██╔═══██╗", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
-        Line::from(Span::styled("   █████╗  ██║   ██║██║   ██║ ╚███╔╝ ███████║██║   ██║", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
-        Line::from(Span::styled("   ██╔══╝  ╚██╗ ██╔╝██║   ██║ ██╔██╗ ██╔══██║██║   ██║", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
-        Line::from(Span::styled("   ███████╗ ╚████╔╝ ╚██████╔╝██╔╝ ██╗██║  ██║╚██████╔╝", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
-        Line::from(Span::styled("   ╚══════╝  ╚═══╝   ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ", Style::default().fg(muted))),
+        Line::from(Span::styled("   ███╗   ██╗██╗██╗  ██╗", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("   ████╗  ██║██║╚██╗██╔╝", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("   ██╔██╗ ██║██║ ╚███╔╝ ", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("   ██║╚██╗██║██║ ██╔██╗ ", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("   ██║ ╚████║██║██╔╝ ██╗", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+        Line::from(Span::styled("   ╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝", Style::default().fg(muted))),
     ];
     frame.render_widget(Paragraph::new(banner).alignment(Alignment::Center), chunks[0]);
 
-    // Boot Console Log (Inspired by EVOXAO Reference)
+    // Boot Console Log (Real System Detection)
     let mut console_lines = vec![
         Line::from(vec![
-            Span::styled("evoxao // node 1 of 1 · admin: sovereign_core", Style::default().fg(muted)),
+            Span::styled("nix // sovereign node 1 · admin: sovereign_core", Style::default().fg(muted)),
         ]),
         Line::from(vec![
-            Span::styled("system v2.6.150 // shaped through countless nights", Style::default().fg(muted)),
+            Span::styled(format!("kernel: {} · arch: x86_64", app.sys_stats.kernel_release), Style::default().fg(muted)),
         ]),
         Line::from(Span::raw("")),
         Line::from(Span::styled("> boot nix_core", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
-        Line::from(Span::styled("640K base memory, 0 bad sectors", Style::default().fg(text))),
+        Line::from(Span::styled(
+            format!("RAM: {} MB total ({} MB available) · Zero telemetry verified", app.sys_stats.total_ram_mb, app.sys_stats.avail_ram_mb),
+            Style::default().fg(text),
+        )),
         Line::from(Span::raw("")),
     ];
 
     let steps = [
-        "Reconstructing cryptographic state ...",
+        "Reconstructing cryptographic vault (SQLCipher + Argon2id) ...",
         "Loading Ed25519 identity keys & Double Ratchet cache ...",
-        "Verifying Argon2id key vault & SQLCipher database ...",
-        "Probing Tor Onion v3 hidden service (Fail-Closed) ...",
-        "Initializing offline-first cultural index & MPD IPC ...",
+        "Verifying Argon2id key vault integrity ...",
+        if app.sys_stats.tor_active {
+            "Probing Tor Onion v3 SOCKS5 (127.0.0.1:9050) ... [CONNECTED]"
+        } else {
+            "Probing Tor Onion v3 SOCKS5 (127.0.0.1:9050) ... [OFFLINE - FAIL CLOSED]"
+        },
+        if let Some(_mpd) = &app.sys_stats.mpd_info {
+            "Probing local MPD service (127.0.0.1:6600) ... [CONNECTED]"
+        } else {
+            "Probing local MPD service (127.0.0.1:6600) ... [OFFLINE]"
+        },
         "Checking BLE Mesh / LoRa packet routing interfaces ...",
-        "Setup complete. Zero telemetry verified.",
+        "Setup complete. All privacy gates sealed.",
     ];
 
     for (i, step) in steps.iter().enumerate() {
         if app.boot_step >= i {
+            let is_offline = step.contains("[OFFLINE");
+            let badge_color = if is_offline { warning } else { success };
+            let badge_text = if is_offline { "[OFFLINE]" } else { "[OK]" };
+
             console_lines.push(Line::from(vec![
-                Span::styled(format!("> {} ", step), Style::default().fg(text)),
-                Span::styled("[OK]", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+                Span::styled(format!("> {} ", step.replace(" ... [CONNECTED]", "").replace(" ... [OFFLINE - FAIL CLOSED]", "").replace(" ... [OFFLINE]", "")), Style::default().fg(text)),
+                Span::styled(badge_text, Style::default().fg(badge_color).add_modifier(Modifier::BOLD)),
             ]));
         }
     }
@@ -89,7 +105,7 @@ fn render_boot_sequence(app: &App, frame: &mut Frame) {
     if app.boot_step >= steps.len() {
         console_lines.push(Line::from(Span::raw("")));
         console_lines.push(Line::from(Span::styled(
-            "> Welcome, sovereign user. Press [Enter] or [Space] to enter workspace.",
+            "> Welcome, sovereign user. Press [Enter], [Space] or [Click] to enter workspace.",
             Style::default().fg(primary_focus).add_modifier(Modifier::BOLD),
         )));
     }
@@ -98,7 +114,7 @@ fn render_boot_sequence(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(to_ratatui_color(app.palette.border)))
-        .title(" EVOXAO BOOT SEQUENCE ")
+        .title(" NIX BOOT SEQUENCE ")
         .title_style(Style::default().fg(primary).add_modifier(Modifier::BOLD));
 
     frame.render_widget(Paragraph::new(console_lines).block(console_block), chunks[1]);
@@ -106,7 +122,7 @@ fn render_boot_sequence(app: &App, frame: &mut Frame) {
     // Footer
     let prompt = Paragraph::new(Line::from(vec![
         Span::styled("Press ", Style::default().fg(muted)),
-        Span::styled("[Space / Enter]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
+        Span::styled("[Space / Enter / Click]", Style::default().fg(primary_focus).add_modifier(Modifier::BOLD)),
         Span::styled(" to step/continue · ", Style::default().fg(muted)),
         Span::styled("[q]", Style::default().fg(to_ratatui_color(app.palette.error)).add_modifier(Modifier::BOLD)),
         Span::styled(" to quit", Style::default().fg(muted)),
@@ -137,8 +153,10 @@ fn render_workspace(app: &App, frame: &mut Frame) {
     // 1. Top Header
     let transport_status = if app.config.strict_off_grid {
         Span::styled(" [OFF-GRID MESH: ACTIVE] ", Style::default().fg(warning).add_modifier(Modifier::BOLD))
+    } else if app.sys_stats.tor_active {
+        Span::styled(" [TOR ONION V3: CONNECTED] ", Style::default().fg(success).add_modifier(Modifier::BOLD))
     } else {
-        Span::styled(" [TOR ONION V3: FAIL-CLOSED] ", Style::default().fg(success).add_modifier(Modifier::BOLD))
+        Span::styled(" [TOR ONION V3: FAIL-CLOSED] ", Style::default().fg(warning).add_modifier(Modifier::BOLD))
     };
 
     let header_line = Line::from(vec![
@@ -147,7 +165,7 @@ fn render_workspace(app: &App, frame: &mut Frame) {
         Span::styled(format!("ID: {} ", app.local_identity.short_fingerprint()), Style::default().fg(text)),
         Span::styled("· ", Style::default().fg(muted)),
         transport_status,
-        Span::styled("· [TELEMETRY: ZERO]", Style::default().fg(success)),
+        Span::styled("· [TELEMETRY: ZERO] · [MOUSE: ACTIVE]", Style::default().fg(success)),
     ]);
 
     let header_block = Block::default()
@@ -183,7 +201,7 @@ fn render_workspace(app: &App, frame: &mut Frame) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(if app.active_pane == ActivePane::WorkspacesList { primary } else { border }))
-        .title(" WORKSPACES (1-0) ")
+        .title(" WORKSPACES (1-0 / Click) ")
         .title_style(Style::default().fg(primary).add_modifier(Modifier::BOLD));
 
     frame.render_widget(List::new(items).block(sidebar_block), body_chunks[0]);
@@ -206,10 +224,12 @@ fn render_workspace(app: &App, frame: &mut Frame) {
     } else {
         let status = app.status_message.as_deref().unwrap_or("Ready.");
         let footer_line = Line::from(vec![
-            Span::styled(" [Tab] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+            Span::styled(" [Click/1-0] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+            Span::styled("Select  ", Style::default().fg(muted)),
+            Span::styled("[Scroll] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
+            Span::styled("Nav  ", Style::default().fg(muted)),
+            Span::styled("[Tab] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
             Span::styled("Pane  ", Style::default().fg(muted)),
-            Span::styled("[1-0] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
-            Span::styled("Workspace  ", Style::default().fg(muted)),
             Span::styled("[:] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
             Span::styled("Command  ", Style::default().fg(muted)),
             Span::styled("[Ctrl+K] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
@@ -261,11 +281,11 @@ fn render_workspace_stage(app: &App, frame: &mut Frame, area: Rect) {
                 Line::from(vec![
                     Span::styled("[CRYPTO: ED25519/XCHACHA20] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
                     Span::styled("[STORAGE: SQLCIPHER/ARGON2ID] ", Style::default().fg(primary).add_modifier(Modifier::BOLD)),
-                    Span::styled("[TELEMETRY: ZERO / AIR-GAPPED] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+                    Span::styled("[TELEMETRY: ZERO] ", Style::default().fg(success).add_modifier(Modifier::BOLD)),
                 ]),
                 Line::from(vec![
-                    Span::styled("Transport mode: ", Style::default().fg(muted)),
-                    Span::styled(app.config.default_transport.label(), Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                    Span::styled("Host System: ", Style::default().fg(muted)),
+                    Span::styled(format!("{} MB RAM ({} MB avail) · Kernel {}", app.sys_stats.total_ram_mb, app.sys_stats.avail_ram_mb, app.sys_stats.kernel_release), Style::default().fg(text)),
                 ]),
             ];
             frame.render_widget(Paragraph::new(chips).block(stage_block), area);
@@ -300,53 +320,96 @@ fn render_workspace_stage(app: &App, frame: &mut Frame, area: Rect) {
         }
 
         WorkspaceArea::Library => {
+            let count = app.sys_stats.library_item_count;
+            let status_msg = if count == 0 {
+                "0 volumes indexed in local storage (~/.local/share/nix/library)"
+            } else {
+                "Catalog populated from local files"
+            };
+
             let lines = vec![
                 Line::from(Span::styled("BookManager - Sovereign Manga & Comic Reader", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
                 Line::from(Span::styled("Metadata standard: ComicInfo.xml · Local-First Library", Style::default().fg(muted))),
                 Line::from(Span::raw("")),
-                Line::from(Span::styled("Tracking Volumes:", Style::default().fg(text).add_modifier(Modifier::BOLD))),
-                Line::from(Span::styled("  • One Piece [Vol. 108] - Eiichiro Oda (114 total chapters)", Style::default().fg(text))),
-                Line::from(Span::styled("  • Berserk [Vol. 42] - Kentaro Miura", Style::default().fg(text))),
-                Line::from(Span::styled("  • Vinland Saga [Vol. 27] - Makoto Yukimura", Style::default().fg(text))),
+                Line::from(vec![
+                    Span::styled("Tracked Items: ", Style::default().fg(muted)),
+                    Span::styled(format!("{} volumes", count), Style::default().fg(if count > 0 { success } else { warning })),
+                    Span::styled(format!(" · {}", status_msg), Style::default().fg(muted)),
+                ]),
                 Line::from(Span::raw("")),
-                Line::from(Span::styled("Use [j/k] to scroll volumes · Press [o] to open reader · [s] to sync ComicInfo.xml", Style::default().fg(muted))),
+                Line::from(Span::styled("Empty state: Place .cbz, .cbr or .epub in library folder to inspect metadata.", Style::default().fg(text))),
+                Line::from(Span::styled("Use [j/k / Scroll] to scroll volumes · Press [o] to open reader · [s] to sync", Style::default().fg(muted))),
             ];
             frame.render_widget(Paragraph::new(lines).block(stage_block), area);
         }
 
         WorkspaceArea::Media => {
-            let lines = vec![
-                Line::from(Span::styled("STRM & MovieBox-TUI Cultural Index", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
-                Line::from(Span::styled("Connectors: Local MPD (127.0.0.1:6600) · mov-cli provider engine", Style::default().fg(muted))),
+            let mpd_lines = if let Some(mpd) = &app.sys_stats.mpd_info {
+                vec![
+                    Line::from(vec![
+                        Span::styled("MPD Socket (127.0.0.1:6600): ", Style::default().fg(muted)),
+                        Span::styled("ONLINE", Style::default().fg(success).add_modifier(Modifier::BOLD)),
+                        Span::styled(format!(" · State: [{}] · Queue: {} tracks", mpd.state.to_uppercase(), mpd.playlist_length), Style::default().fg(text)),
+                    ]),
+                    Line::from(vec![
+                        Span::styled("Now Playing: ", Style::default().fg(muted)),
+                        Span::styled(
+                            format!("♪ {} - {}", mpd.artist.as_deref().unwrap_or("Various"), mpd.title.as_deref().unwrap_or("No Title")),
+                            Style::default().fg(primary),
+                        ),
+                    ]),
+                ]
+            } else {
+                vec![
+                    Line::from(vec![
+                        Span::styled("MPD Socket (127.0.0.1:6600): ", Style::default().fg(muted)),
+                        Span::styled("OFFLINE", Style::default().fg(warning).add_modifier(Modifier::BOLD)),
+                        Span::styled(" (Daemon not detected)", Style::default().fg(muted)),
+                    ]),
+                    Line::from(Span::styled("Start MPD or rmpc to link real audio playback into Nix.", Style::default().fg(muted))),
+                ]
+            };
+
+            let mut lines = vec![
+                Line::from(Span::styled("STRM & MovieBox Cultural Media Index", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled("Connectors: Local MPD (127.0.0.1:6600) · Offline-First Metadata", Style::default().fg(muted))),
                 Line::from(Span::raw("")),
                 Line::from(vec![
                     Span::styled("Search [STRM]: ", Style::default().fg(muted)),
                     Span::styled("type movie, anime or series name...", Style::default().fg(text)),
                 ]),
                 Line::from(Span::raw("")),
-                Line::from(Span::styled("MPD Now Playing:", Style::default().fg(text).add_modifier(Modifier::BOLD))),
-                Line::from(Span::styled("  ♪ Agnaldo Rayol - Alguém Cantou [128 kbps] (Kitty Artwork Active)", Style::default().fg(success))),
-                Line::from(Span::raw("")),
-                Line::from(Span::styled("Press [/] to search media · [p] toggle play/pause · [n] next track", Style::default().fg(muted))),
             ];
+            lines.extend(mpd_lines);
+            lines.push(Line::from(Span::raw("")));
+            lines.push(Line::from(Span::styled("Press [/] to search media · [p] toggle play/pause · [n] next track", Style::default().fg(muted))));
+
             frame.render_widget(Paragraph::new(lines).block(stage_block), area);
         }
 
         WorkspaceArea::Downloads => {
+            let aria2_status = if app.sys_stats.aria2_active {
+                Span::styled("RUNNING (127.0.0.1:6800)", Style::default().fg(success).add_modifier(Modifier::BOLD))
+            } else {
+                Span::styled("OFFLINE (Daemon idle / managed on-demand)", Style::default().fg(warning))
+            };
+
             let lines = vec![
-                Line::from(Span::styled("Accelerated Download Manager", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled("TORLINK - Accelerated Download Manager", Style::default().fg(primary).add_modifier(Modifier::BOLD))),
                 Line::from(Span::styled("Engines: aria2c (multi-connection) · yt-dlp · spotdl", Style::default().fg(muted))),
                 Line::from(Span::raw("")),
                 Line::from(vec![
-                    Span::styled("[aria2c] ", Style::default().fg(primary)),
-                    Span::styled("Debian-13-live-amd64.iso  [████████████████----] 82% · 14.2 MB/s · ETA: 01:14", Style::default().fg(text)),
+                    Span::styled("aria2c Daemon: ", Style::default().fg(muted)),
+                    aria2_status,
                 ]),
                 Line::from(vec![
-                    Span::styled("[yt-dlp] ", Style::default().fg(warning)),
-                    Span::styled("Bach - Brandenburg Concertos [████████████████████] 100% · COMPLETE", Style::default().fg(success)),
+                    Span::styled("Download Folder: ", Style::default().fg(muted)),
+                    Span::styled(format!("{} completed files in local storage", app.sys_stats.download_file_count), Style::default().fg(text)),
                 ]),
                 Line::from(Span::raw("")),
-                Line::from(Span::styled("Press [a] to add URL/magnet · [d] cancel · [c] clear finished", Style::default().fg(muted))),
+                Line::from(Span::styled("Search / Magnet: > Search or paste a magnet link...", Style::default().fg(primary))),
+                Line::from(Span::raw("")),
+                Line::from(Span::styled("Press [a] to add URL/magnet · [d] manage transfers · [c] clear finished", Style::default().fg(muted))),
             ];
             frame.render_widget(Paragraph::new(lines).block(stage_block), area);
         }

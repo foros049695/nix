@@ -485,6 +485,7 @@ class _TelegramFolderTabState extends State<_TelegramFolderTab> {
     return Tooltip(
       message: widget.label,
       child: MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: InkWell(
@@ -606,60 +607,63 @@ class _SpaceCompactTile extends StatelessWidget {
     final accent = context.accentColor;
     return Tooltip(
       message: '${space.name} (${space.categoryTag})',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 14),
-          height: 44,
-          decoration: BoxDecoration(
-            color: isSelected ? accent : NixColors.surfaceCard,
-            borderRadius: BorderRadius.circular(isSelected ? 14 : 22),
-            border: Border.all(
-              color: isSelected ? accent : NixColors.surfaceBorderStrong,
-              width: isSelected ? 1.5 : 1.0,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            height: 44,
+            decoration: BoxDecoration(
+              color: isSelected ? accent : NixColors.surfaceCard,
+              borderRadius: BorderRadius.circular(isSelected ? 14 : 22),
+              border: Border.all(
+                color: isSelected ? accent : NixColors.surfaceBorderStrong,
+                width: isSelected ? 1.5 : 1.0,
+              ),
             ),
-          ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Center(
-                child: WorkspaceImage(
-                  path: space.customImagePath,
-                  size: 36,
-                  fallback: NixSymbol(
-                    space.iconEmoji ?? space.initials,
-                    color: isSelected
-                        ? context.onAccentColor
-                        : NixColors.textPrimary,
-                    size: 17,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Center(
+                  child: WorkspaceImage(
+                    path: space.customImagePath,
+                    size: 36,
+                    fallback: NixSymbol(
+                      space.iconEmoji ?? space.initials,
+                      color: isSelected
+                          ? context.onAccentColor
+                          : NixColors.textPrimary,
+                      size: 17,
+                    ),
                   ),
                 ),
-              ),
-              if (space.unreadCount > 0)
-                Positioned(
-                  right: -4,
-                  bottom: -3,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(8),
-                      border:
-                          Border.all(color: NixColors.surfaceDock, width: 1.5),
-                    ),
-                    child: Text(
-                      '${space.unreadCount}',
-                      style: TextStyle(
-                        color: context.onAccentColor,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
+                if (space.unreadCount > 0)
+                  Positioned(
+                    right: -4,
+                    bottom: -3,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(8),
+                        border:
+                            Border.all(color: NixColors.surfaceDock, width: 1.5),
+                      ),
+                      child: Text(
+                        '${space.unreadCount}',
+                        style: TextStyle(
+                          color: context.onAccentColor,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -689,40 +693,43 @@ class _DockCompactAction extends StatelessWidget {
     final accentText = context.accentTextColor;
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 8),
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? accent.withValues(alpha: 0.16)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: isSelected
-                ? Border.all(color: accent.withValues(alpha: 0.45))
-                : null,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: isSelected ? accentText : NixColors.iconSecondary,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? accentText : NixColors.textMuted,
-                  fontSize: 9.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? accent.withValues(alpha: 0.16)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              border: isSelected
+                  ? Border.all(color: accent.withValues(alpha: 0.45))
+                  : null,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: isSelected ? accentText : NixColors.iconSecondary,
                 ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? accentText : NixColors.textMuted,
+                    fontSize: 9.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ),
       ),
