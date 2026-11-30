@@ -60,14 +60,14 @@ class _GithubDiscoveryViewState extends State<GithubDiscoveryView> {
         final totalTrending = nixState.githubRepos.where((r) => r.isTrending).length;
 
         return Container(
-      color: NixColors.background,
+      color: Colors.transparent,
       child: Column(
         children: [
           // Cabeçalho da Aba Discovery
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: NixColors.surfaceElevated,
+              color: NixColors.surfaceElevated.withValues(alpha: 0.65),
               border: Border(bottom: BorderSide(color: NixColors.surfaceBorder)),
             ),
             child: Row(

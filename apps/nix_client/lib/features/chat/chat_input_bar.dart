@@ -718,7 +718,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     ? BoxDecoration(
                         color: NixColors.surfaceSidebar.withValues(
                             alpha: InterfaceWallpaperLayer.panelOpacityOf(context)),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(20),
                         border: Border.all(
                             color: NixColors.surfaceBorderStrong.withValues(alpha: 0.3)),
                       )

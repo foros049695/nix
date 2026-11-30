@@ -58,9 +58,8 @@ class _HomePrivateViewState extends State<HomePrivateView> {
             final double maxSafeLeft = (constraints.maxWidth - 295 - 260).clamp(200.0, 560.0);
             final double safeLeft = (constraints.maxWidth * 0.32).clamp(200.0, maxSafeLeft);
 
-            final wallpaperVisible = InterfaceWallpaperLayer.visibleOf(context);
             return Container(
-              color: wallpaperVisible ? Colors.transparent : NixColors.background,
+              color: Colors.transparent,
               child: Stack(
                 children: [
                   AnimatedSwitcher(

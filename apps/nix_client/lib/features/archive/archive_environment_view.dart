@@ -677,9 +677,9 @@ class _NixArchiveEnvironmentViewState extends State<NixArchiveEnvironmentView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: NixColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: NixColors.surfaceCard,
+        backgroundColor: NixColors.surfaceCard.withValues(alpha: 0.65),
         elevation: 0,
         title: const NixPanelTitle(
           icon: Icons.auto_stories_rounded,

@@ -8,6 +8,7 @@ import 'core/security/platform_runtime.dart';
 import 'core/theme.dart';
 import 'core/theme/nix_colors.dart';
 import 'core/theme/nix_palette.dart';
+import 'core/theme/nix_tokens.dart';
 import 'features/navigation/app_shell.dart';
 import 'features/splash/splash_screen.dart';
 import 'state/nix_state.dart';
@@ -43,6 +44,8 @@ class NixApp extends StatelessWidget {
     final sysBrightness = MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.dark;
     final resolvedScheme = NixSurfaceScheme.resolve(themeMode, sysBrightness);
     NixColors.sync(resolvedScheme, palette);
+    final sharpBorders = context.select<NixState, bool>((s) => s.settings.sharpBorders);
+    NixTokens.sharpBorders = sharpBorders;
 
     final activeTheme = NixTheme.buildTheme(
       scheme: resolvedScheme,

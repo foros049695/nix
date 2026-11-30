@@ -30,17 +30,30 @@ class NixTokens {
   static const double radiusLg = 16.0;
   static const double radiusXl = 20.0;
 
-  static final BorderRadius borderButtonCompact = BorderRadius.circular(radiusButtonCompact);
-  static final BorderRadius borderInput = BorderRadius.circular(radiusInput);
-  static final BorderRadius borderCard = BorderRadius.circular(radiusCard);
-  static final BorderRadius borderPanel = BorderRadius.circular(radiusPanel);
-  static final BorderRadius borderMessage = BorderRadius.circular(radiusMessage);
-  static final BorderRadius borderModal = BorderRadius.circular(radiusModal);
+  // Estado global para bordas retas (estilo CLI brutalista / terminal HUD)
+  static bool sharpBorders = false;
 
-  static final BorderRadius borderSm = BorderRadius.circular(radiusSm);
-  static final BorderRadius borderMd = BorderRadius.circular(radiusMd);
-  static final BorderRadius borderLg = BorderRadius.circular(radiusLg);
-  static final BorderRadius borderXl = BorderRadius.circular(radiusXl);
+  static BorderRadius get borderButtonCompact =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusButtonCompact);
+  static BorderRadius get borderInput =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusInput);
+  static BorderRadius get borderCard =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusCard);
+  static BorderRadius get borderPanel =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusPanel);
+  static BorderRadius get borderMessage =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusMessage);
+  static BorderRadius get borderModal =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusModal);
+
+  static BorderRadius get borderSm =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusSm);
+  static BorderRadius get borderMd =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusMd);
+  static BorderRadius get borderLg =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusLg);
+  static BorderRadius get borderXl =>
+      sharpBorders ? BorderRadius.zero : BorderRadius.circular(radiusXl);
 
   // Fluid Motion — Durações e Curvas de Interpolação
   static const Duration motionFast = Duration(milliseconds: 140);

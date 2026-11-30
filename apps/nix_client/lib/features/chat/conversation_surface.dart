@@ -1,7 +1,7 @@
-import '../navigation/interface_wallpaper_layer.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../core/theme/nix_tokens.dart';
 import '../design/nix_surfaces.dart';
 
 class ConversationSurface extends StatelessWidget {
@@ -12,8 +12,7 @@ class ConversationSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: InterfaceWallpaperLayer.visibleOf(context)
-          ? Colors.transparent : context.bgColor,
+      color: Colors.transparent,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -62,13 +61,15 @@ BoxDecoration messageDecoration(
   bool selected = false,
 }) {
   final scheme = context.nixScheme;
+  final bg = (selected
+          ? scheme.messageHighlight
+          : outgoing
+              ? scheme.messageSent
+              : scheme.messageReceived)
+      .withValues(alpha: 0.85);
   final base = nixFrameDecoration(
     context,
-    background: selected
-        ? scheme.messageHighlight
-        : outgoing
-            ? scheme.messageSent
-            : scheme.messageReceived,
+    background: bg,
     raised: false,
   );
   return base.copyWith(
@@ -79,12 +80,14 @@ BoxDecoration messageDecoration(
               ? context.accentColor.withValues(alpha: .55)
               : scheme.surfaceBorderStrong,
     ),
-    borderRadius: BorderRadius.only(
-      topLeft: const Radius.circular(12),
-      topRight: const Radius.circular(12),
-      bottomLeft: Radius.circular(outgoing ? 12 : 4),
-      bottomRight: Radius.circular(outgoing ? 4 : 12),
-    ),
+    borderRadius: NixTokens.sharpBorders
+        ? BorderRadius.zero
+        : BorderRadius.only(
+            topLeft: const Radius.circular(12),
+            topRight: const Radius.circular(12),
+            bottomLeft: Radius.circular(outgoing ? 12 : 4),
+            bottomRight: Radius.circular(outgoing ? 4 : 12),
+          ),
     boxShadow: [
       BoxShadow(
         color: (outgoing ? context.accentColor : scheme.surfaceBorderStrong)

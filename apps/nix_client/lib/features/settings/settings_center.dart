@@ -144,7 +144,7 @@ class _SettingsCenterState extends State<SettingsCenter> {
     final activeCat = nixState.activeSettingsCategory;
 
     return Container(
-      decoration: nixFrameDecoration(context, background: context.bgColor),
+      decoration: nixFrameDecoration(context, background: Colors.transparent),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -159,7 +159,7 @@ class _SettingsCenterState extends State<SettingsCenter> {
                 height: 54,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: NixColors.surfaceSidebar,
+                  color: NixColors.surfaceSidebar.withValues(alpha: 0.65),
                   border: Border(bottom: BorderSide(color: NixColors.surfaceBorder)),
                 ),
                 child: Row(
@@ -246,7 +246,9 @@ class _SettingsCenterState extends State<SettingsCenter> {
         if (!didPop) (backToRoot ?? close)?.call();
       },
       child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: NixColors.surfaceSidebar.withValues(alpha: 0.65),
           automaticallyImplyLeading: false,
           leading: backToRoot != null || close != null
               ? BackButton(onPressed: backToRoot ?? close)
@@ -638,11 +640,64 @@ class _SettingsCenterState extends State<SettingsCenter> {
         Text('COMPORTAMENTO DA JANELA & RESPONSIVIDADE', style: NixTokens.labelUppercase()),
         const SizedBox(height: 8),
         _switchTile(
+          title: 'Estilo de Bordas Retas (Quadradas / Brutalista CLI)',
+          subtitle:
+              'Remove cantos arredondados em toda a interface (janelas, cards, dock, balões e modais), adotando o padrão reto estilo HUD retrofuturista.',
+          value: s.sharpBorders,
+          onChanged: (v) => state.toggleSharpBorders(v),
+        ),
+        const SizedBox(height: 8),
+        _switchTile(
           title: 'Janela Flutuante & Redimensionável',
           subtitle:
-              'Permite redimensionar pelas 8 bordas e cantos no desktop (dimensões mínimas 720×500) com cantos arredondados.',
+              'Permite redimensionar pelas 8 bordas e cantos no desktop (dimensões mínimas 720×500) com cantos arredondados ou retos.',
           value: s.floatingWindowMode,
           onChanged: (v) => state.toggleFloatingWindowMode(v),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: NixColors.surfaceCard.withValues(alpha: 0.7),
+            borderRadius: NixTokens.borderSm,
+            border: Border.all(color: NixColors.surfaceBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Resolução & Preenchimento da Janela',
+                  style: TextStyle(
+                      color: NixColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text('Ajuste como o Nix preenche a tela do seu computador:',
+                  style: TextStyle(color: NixColors.textMuted, fontSize: 11.5)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.fullscreen_rounded, size: 16),
+                    label: const Text('Preencher 100% (Tela Inteira)'),
+                    onPressed: () {
+                      state.toggleFloatingWindowMode(false);
+                      if (!state.isWindowMaximized) state.toggleWindowMaximized();
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.aspect_ratio_rounded, size: 16),
+                    label: const Text('Janela Flutuante 1152×720'),
+                    onPressed: () {
+                      state.toggleFloatingWindowMode(true);
+                      if (state.isWindowMaximized) state.toggleWindowMaximized();
+                      state.updateWindowGeometry(width: 1152, height: 720);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         _sliderCard(
@@ -2382,7 +2437,7 @@ class _SettingsCenterState extends State<SettingsCenter> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: NixColors.surfaceCard,
+        color: NixColors.surfaceCard.withValues(alpha: 0.7),
         borderRadius: NixTokens.borderSm,
         border: Border.all(color: NixColors.surfaceBorder),
       ),
@@ -2418,7 +2473,7 @@ class _SettingsCenterState extends State<SettingsCenter> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: NixColors.surfaceCard,
+        color: NixColors.surfaceCard.withValues(alpha: 0.7),
         borderRadius: NixTokens.borderSm,
         border: Border.all(color: NixColors.surfaceBorder),
       ),
@@ -2450,7 +2505,7 @@ class _SettingsCenterState extends State<SettingsCenter> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: NixColors.surfaceCard,
+        color: NixColors.surfaceCard.withValues(alpha: 0.7),
         borderRadius: NixTokens.borderSm,
         border: Border.all(color: NixColors.surfaceBorder),
       ),

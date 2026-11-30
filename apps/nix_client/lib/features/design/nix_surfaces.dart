@@ -13,9 +13,11 @@ BoxDecoration nixFrameDecoration(
   bool raised = true,
 }) {
   final colors = context.nixScheme;
+  final sharp = NixTokens.sharpBorders;
+  final effectiveRadius = sharp ? BorderRadius.zero : BorderRadius.circular(radius);
   return BoxDecoration(
     color: background ?? colors.surfaceCard,
-    borderRadius: BorderRadius.circular(radius),
+    borderRadius: effectiveRadius,
     border: Border.all(color: colors.surfaceBorderStrong),
     boxShadow: raised
         ? [
@@ -44,14 +46,17 @@ class NixFrame extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration:
-            nixFrameDecoration(context, background: background, raised: raised),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(13),
-          child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final sharp = NixTokens.sharpBorders;
+    return DecoratedBox(
+      decoration:
+          nixFrameDecoration(context, background: background, raised: raised),
+      child: ClipRRect(
+        borderRadius: sharp ? BorderRadius.zero : BorderRadius.circular(13),
+        child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+      ),
+    );
+  }
 }
 
 class NixPanelTitle extends StatelessWidget {

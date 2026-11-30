@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../core/theme/nix_tokens.dart';
 import '../navigation/interface_wallpaper_layer.dart';
 
 class NixGlass extends StatelessWidget {
@@ -16,7 +17,8 @@ class NixGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.nixScheme;
-    final border = BorderRadius.circular(radius);
+    final sharp = NixTokens.sharpBorders;
+    final border = sharp ? BorderRadius.zero : BorderRadius.circular(radius);
     final base = scheme.surfaceElevated;
     final wallpaperVisible = InterfaceWallpaperLayer.visibleOf(context);
     final isTranslucent = InterfaceWallpaperLayer.translucentPanelsOf(context);

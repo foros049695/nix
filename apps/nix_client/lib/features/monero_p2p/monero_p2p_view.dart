@@ -35,7 +35,7 @@ class MoneroP2pView extends StatelessWidget {
         final isGlass = InterfaceWallpaperLayer.translucentPanelsOf(context);
 
         return Container(
-          color: isGlass ? Colors.transparent : NixColors.background,
+          color: Colors.transparent,
           child: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(

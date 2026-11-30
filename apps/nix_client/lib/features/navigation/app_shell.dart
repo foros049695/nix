@@ -1,4 +1,5 @@
 import 'interface_wallpaper_layer.dart';
+import 'matrix_rain.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -163,10 +164,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return MediaQuery(
         data: sanitizedMq,
         child: Scaffold(
-          backgroundColor: NixColors.background,
-          body: SafeArea(
-            child: Center(
-              child: _SovereignSecurityGateView(nixState: nixState, gate: gate),
+          backgroundColor: Colors.transparent,
+          body: InterfaceWallpaperLayer(
+            wallpaper: nixState.settings.interfaceWallpaper,
+            reducedMotion: nixState.settings.reducedMotion,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: MatrixRain(
+                    color: NixColors.accentPrimary,
+                    opacity: 0.28,
+                  ),
+                ),
+                SafeArea(
+                  child: Center(
+                    child: _SovereignSecurityGateView(nixState: nixState, gate: gate),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -826,8 +842,8 @@ class _SovereignSecurityGateViewState
           key: const Key('sovereign_security_gate_view'),
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: NixColors.surfaceCard,
-            borderRadius: BorderRadius.circular(14),
+            color: NixColors.surfaceCard.withValues(alpha: 0.85),
+            borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(14),
             border: Border.all(
               color: gate.isBootstrapping
                   ? NixColors.accentYellow

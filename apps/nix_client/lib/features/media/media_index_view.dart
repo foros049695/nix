@@ -27,7 +27,6 @@ import '../profile/cultural_cover_art.dart';
 import '../profile/cultural_motion_cover_card.dart';
 import '../profile/book_manga_manager_sheet.dart';
 import '../profile/desktop_pager_audio.dart';
-import '../navigation/interface_wallpaper_layer.dart';
 import 'cultural_work_sheet.dart';
 
 /// Visão principal do Nix Media Index — Offline-First e Acervo Cultural.
@@ -1082,15 +1081,10 @@ class _NixMediaIndexViewState extends State<NixMediaIndexView>
   Widget build(BuildContext context) {
     final isCompact = MediaQuery.of(context).size.width < 700;
 
-    final isGlass = InterfaceWallpaperLayer.translucentPanelsOf(context);
-
     return Scaffold(
-      backgroundColor: isGlass ? Colors.transparent : NixColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: isGlass
-            ? NixColors.surfaceCard.withValues(
-                alpha: InterfaceWallpaperLayer.panelOpacityOf(context))
-            : NixColors.surfaceCard,
+        backgroundColor: NixColors.surfaceCard.withValues(alpha: 0.65),
         elevation: 0,
         actions: [
           IconButton(

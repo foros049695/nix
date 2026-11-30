@@ -40,8 +40,8 @@ class SpacesDock extends StatelessWidget {
       child: Container(
         width: effectiveWidth,
         decoration: BoxDecoration(
-          color: NixColors.surfaceDock,
-          border: Border(right: BorderSide(color: NixColors.surfaceBorder)),
+          color: Colors.transparent,
+          border: Border(right: BorderSide(color: NixColors.surfaceBorder.withValues(alpha: 0.5))),
         ),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

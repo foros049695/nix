@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/nix_colors.dart';
+import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
 
 /// Workspace 09: Rede Mesh Off-Grid Autônoma (BLE, LoRa, P2P Sockets).
@@ -59,7 +60,7 @@ class _NixOffGridViewState extends State<NixOffGridView> {
     final isStrict = state.isStrictOffGridMode;
 
     return Container(
-      color: NixColors.background,
+      color: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -67,7 +68,7 @@ class _NixOffGridViewState extends State<NixOffGridView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
-              color: NixColors.surfaceDock,
+              color: NixColors.surfaceDock.withValues(alpha: 0.65),
               border: Border(bottom: BorderSide(color: NixColors.surfaceBorder)),
             ),
             child: Row(
@@ -372,8 +373,8 @@ class _NixOffGridViewState extends State<NixOffGridView> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NixColors.surfaceCard,
-        borderRadius: BorderRadius.circular(4),
+        color: NixColors.surfaceCard.withValues(alpha: 0.7),
+        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(4),
         border: Border.all(color: NixColors.surfaceBorder),
       ),
       child: Column(

@@ -32,6 +32,7 @@ import '../core/models/github_repo.dart';
 import '../core/models/nix_notification.dart';
 import '../core/theme/nix_colors.dart';
 import '../core/theme/nix_palette.dart';
+import '../core/theme/nix_tokens.dart';
 import '../core/security/security_context.dart';
 import '../core/security/fail_closed_http_overrides.dart';
 import '../core/security/platform_runtime.dart';
@@ -286,7 +287,7 @@ class NixState extends ChangeNotifier {
   String _activeFolderId = 'all'; // 'all', 'private', ou folder.id
   ConversationFilter _conversationFilter = ConversationFilter.all;
   String _conversationSearchQuery = '';
-  bool _isWindowMaximized = false;
+  bool _isWindowMaximized = true;
 
   bool _isProfileOverlayOpen = false;
   bool _isSettingsOpenInOverlay = false;
@@ -2993,6 +2994,7 @@ class NixState extends ChangeNotifier {
       _settings = settings;
       _calls.restoreMicrophone(settings.microphoneMuted);
       NixColors.sync(NixSurfaceScheme.resolve(settings.themeMode), currentPalette);
+      NixTokens.sharpBorders = settings.sharpBorders;
     }
     _userProfile = restored.profile;
     return restored.avatarStyle;
@@ -5510,10 +5512,18 @@ class NixState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleSharpBorders(bool sharp) {
+    _settings = _settings.copyWith(sharpBorders: sharp);
+    NixTokens.sharpBorders = sharp;
+    _persistState();
+    notifyListeners();
+  }
+
   void updateSettings(UserSettings newSettings) {
     _settings = newSettings;
     GlobalTransportRegistry.update(_settings.moduleTransportPreferences);
     NixColors.sync(NixSurfaceScheme.resolve(_settings.themeMode), currentPalette);
+    NixTokens.sharpBorders = _settings.sharpBorders;
     _persistState();
     notifyListeners();
   }

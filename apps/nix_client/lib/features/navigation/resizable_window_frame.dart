@@ -69,14 +69,10 @@ class _ResizableWindowFrameState extends State<ResizableWindowFrame> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (!_initialized) {
-          final prefW = settings.persistWindowGeometry ? settings.windowWidth : 1152.0;
-          final prefH = settings.persistWindowGeometry ? settings.windowHeight : 720.0;
-          _width = constraints.maxWidth > prefW
-              ? prefW
-              : constraints.maxWidth.clamp(widget.minWidth, 2560.0);
-          _height = constraints.maxHeight > prefH
-              ? prefH
-              : constraints.maxHeight.clamp(widget.minHeight, 1440.0);
+          final prefW = settings.persistWindowGeometry ? settings.windowWidth : constraints.maxWidth;
+          final prefH = settings.persistWindowGeometry ? settings.windowHeight : constraints.maxHeight;
+          _width = prefW.clamp(widget.minWidth, constraints.maxWidth.clamp(widget.minWidth, 3840.0));
+          _height = prefH.clamp(widget.minHeight, constraints.maxHeight.clamp(widget.minHeight, 2160.0));
           _initialized = true;
         }
 
@@ -90,14 +86,14 @@ class _ResizableWindowFrameState extends State<ResizableWindowFrame> {
         final double currentHeight =
             isMaximized ? constraints.maxHeight : _height.clamp(safeMinH, constraints.maxHeight);
 
-        final wallpaperVisible = wallpaper.image != null && wallpaper.opacity > 0;
-        final windowBorderRadius = isMaximized ? BorderRadius.zero : NixTokens.borderMd;
+        final sharp = settings.sharpBorders;
+        final windowBorderRadius = (isMaximized || sharp) ? BorderRadius.zero : NixTokens.borderMd;
 
         final frameContent = Container(
           width: currentWidth,
           height: currentHeight,
           decoration: BoxDecoration(
-            color: wallpaperVisible ? Colors.transparent : NixColors.background,
+            color: Colors.transparent,
             borderRadius: windowBorderRadius,
             border: isMaximized
                 ? null

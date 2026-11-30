@@ -10,7 +10,7 @@ class NavigationViewModel extends ChangeNotifier {
   String _activeFolderId;
   ConversationFilter _conversationFilter;
   String _conversationSearchQuery = '';
-  bool _isWindowMaximized = false;
+  bool _isWindowMaximized = true;
   bool _isProfileOverlayOpen = false;
   bool _isSettingsOpenInOverlay = false;
   SettingsCategory _activeSettingsCategory = SettingsCategory.appearance;

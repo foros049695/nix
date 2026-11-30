@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/models/direct_message.dart';
-import '../../core/theme.dart';
 import '../../core/theme/nix_colors.dart';
 import '../../state/nix_state.dart';
 import '../chat/conversation_info_panel.dart';
@@ -180,15 +179,13 @@ class NixDesktopWorkspace extends StatelessWidget {
             : isSpace && state.isMembersPanelOpen
                 ? const MembersPanel()
                 : null;
-    final wallpaper = state.settings.interfaceWallpaper;
-    final wallpaperVisible = wallpaper.image != null && wallpaper.opacity > 0;
     final showMatrixRain = state.matrixRainEnabled;
 
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) => _handleGlobalKeyEvent(node, event, context),
       child: Scaffold(
-        backgroundColor: context.bgColor,
+        backgroundColor: Colors.transparent,
         body: ResizableWindowFrame(
           isFloating: state.settings.floatingWindowMode,
           child: Stack(
@@ -242,9 +239,7 @@ class NixDesktopWorkspace extends StatelessWidget {
                             Expanded(
                               child: NixFrame(
                                 raised: false,
-                                background: (wallpaperVisible || showMatrixRain)
-                                    ? Colors.transparent
-                                    : context.bgColor,
+                                background: Colors.transparent,
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [

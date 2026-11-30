@@ -28,7 +28,7 @@ class NixHomeDashboard extends StatelessWidget {
 
     return FocusTraversalGroup(
       child: Container(
-        color: NixColors.background,
+        color: Colors.transparent,
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: Column(
@@ -83,8 +83,8 @@ class NixHomeDashboard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: NixColors.surfaceDock,
-        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        color: NixColors.surfaceDock.withValues(alpha: 0.65),
+        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(NixTokens.radiusXs),
         border: Border.all(color: NixColors.surfaceBorder),
       ),
       child: Row(
@@ -327,8 +327,8 @@ class NixHomeDashboard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NixColors.surfaceDock,
-        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        color: NixColors.surfaceDock.withValues(alpha: 0.65),
+        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(NixTokens.radiusXs),
         border: Border.all(color: NixColors.surfaceBorder),
       ),
       child: Column(
@@ -460,8 +460,8 @@ class NixHomeDashboard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NixColors.surfaceDock,
-        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        color: NixColors.surfaceDock.withValues(alpha: 0.65),
+        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(NixTokens.radiusXs),
         border: Border.all(color: NixColors.surfaceBorder),
       ),
       child: Column(
@@ -670,8 +670,8 @@ class NixHomeDashboard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NixColors.surfaceDock,
-        borderRadius: BorderRadius.circular(NixTokens.radiusXs),
+        color: NixColors.surfaceDock.withValues(alpha: 0.65),
+        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(NixTokens.radiusXs),
         border: Border.all(color: NixColors.surfaceBorder),
       ),
       child: Column(

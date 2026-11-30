@@ -24,13 +24,12 @@ class InterfaceWallpaperLayer extends StatefulWidget {
 
   static bool translucentPanelsOf(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_WallpaperScope>();
-    return (scope?.visible ?? false) && (scope?.wallpaper.translucentPanels ?? true);
+    return scope?.wallpaper.translucentPanels ?? true;
   }
 
   static double panelOpacityOf(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_WallpaperScope>();
-    if (scope == null || !scope.visible || !scope.wallpaper.translucentPanels) return 1.0;
-    return scope.wallpaper.panelOpacity.clamp(0.05, 0.95);
+    return (scope?.wallpaper.panelOpacity ?? 0.28).clamp(0.05, 0.95);
   }
 
   @override

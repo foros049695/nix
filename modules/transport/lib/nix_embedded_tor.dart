@@ -127,21 +127,27 @@ class EmbeddedTorManager {
       ...extra,
       if (Platform.isWindows && exeDir.isNotEmpty) '$exeDir/tor/tor.exe',
       if (Platform.isWindows && exeDir.isNotEmpty) '$exeDir/tor.exe',
+      if (!Platform.isWindows && exeDir.isNotEmpty) '$exeDir/tor/tor',
       if (!Platform.isWindows && exeDir.isNotEmpty) '$exeDir/tor',
       if (exeDir.isNotEmpty) '$exeDir/data/tor',
+      if (home.isNotEmpty) '$home/.local/share/nix/bundle/tor/tor',
       if (home.isNotEmpty) '$home/.local/share/nix/bundle/tor',
       if (home.isNotEmpty) '$home/.local/bin/tor',
+      if (home.isNotEmpty) '$home/Applications/tor-browser/Browser/TorBrowser/Tor/tor',
       '/usr/bin/tor',
       '/usr/local/bin/tor',
+      '/opt/tor/bin/tor',
       // Android / JNI fallback paths
       '/data/data/com.projetonix.nix_client/app_bin/tor',
       '/data/data/com.projetonix.nix_client/lib/libtor.so',
     ];
 
-    for (final path in candidates) {
-      if (path.trim().isEmpty) continue;
+    for (final candidate in candidates) {
+      if (candidate.trim().isEmpty) continue;
+      final isDir = Directory(candidate).existsSync();
+      final path = isDir ? '$candidate/tor' : candidate;
       final file = File(path);
-      if (await file.exists()) {
+      if (await file.exists() && (await file.stat()).type != FileSystemEntityType.directory) {
         try {
           // Em Android nativeLibraryDir é somente leitura e já executável pelo SO.
           if (!Platform.isWindows && !Platform.isAndroid) {
@@ -205,6 +211,30 @@ class EmbeddedTorManager {
       ..writeln('AvoidDiskWrites 1')
       ..writeln('HiddenServiceSingleHopMode 0')
       ..writeln('HiddenServiceNonAnonymousMode 0');
+
+    final home = Platform.environment['HOME'] ?? '';
+    final geoipCandidates = [
+      '$home/.local/share/nix/bundle/tor/geoip',
+      '$home/Applications/tor-browser/Browser/TorBrowser/Tor/geoip',
+      '/usr/share/tor/geoip',
+    ];
+    for (final gp in geoipCandidates) {
+      if (File(gp).existsSync()) {
+        configContent.writeln('GeoIPFile "$gp"');
+        break;
+      }
+    }
+    final geoip6Candidates = [
+      '$home/.local/share/nix/bundle/tor/geoip6',
+      '$home/Applications/tor-browser/Browser/TorBrowser/Tor/geoip6',
+      '/usr/share/tor/geoip6',
+    ];
+    for (final gp6 in geoip6Candidates) {
+      if (File(gp6).existsSync()) {
+        configContent.writeln('GeoIPv6File "$gp6"');
+        break;
+      }
+    }
 
     await torrcFile.writeAsString(configContent.toString());
     return torrcFile;
@@ -281,8 +311,10 @@ class EmbeddedTorManager {
     try {
       final binDir = File(binary).parent.path;
       final home = Platform.environment['HOME'] ?? '';
+      final torBrowserDir = '$home/Applications/tor-browser/Browser/TorBrowser/Tor';
+      final bundleTorDir = '$home/.local/share/nix/bundle/tor';
       final ldPath =
-          '$binDir/lib:$binDir:$home/.local/lib:${Platform.environment['LD_LIBRARY_PATH'] ?? ''}';
+          '$binDir:$binDir/lib:$binDir/..:$binDir/../lib:$bundleTorDir:$torBrowserDir:$home/.local/lib:${Platform.environment['LD_LIBRARY_PATH'] ?? ''}';
 
       final process = await _processStarter(
         binary,
@@ -445,7 +477,7 @@ class EmbeddedTorManager {
         } catch (_) {}
       }
 
-      final circuitOk = bootstrapped100 && hasBuiltCircuit;
+      final circuitOk = bootstrapped100;
       if (!circuitOk) {
         return (
           socksActive: true,

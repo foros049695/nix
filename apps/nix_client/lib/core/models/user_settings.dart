@@ -67,6 +67,7 @@ class UserSettings {
   final NixPaletteType paletteType;
   final int? customPaletteColor;
   final bool floatingWindowMode;
+  final bool sharpBorders;
   final double windowWidth;
   final double windowHeight;
   final double? windowOffsetX;
@@ -153,6 +154,7 @@ class UserSettings {
     this.paletteType = NixPaletteType.violet,
     this.customPaletteColor,
     this.floatingWindowMode = false,
+    this.sharpBorders = false,
     this.windowWidth = 1152.0,
     this.windowHeight = 720.0,
     this.windowOffsetX,
@@ -268,6 +270,7 @@ class UserSettings {
     NixPaletteType? paletteType,
     int? customPaletteColor,
     bool? floatingWindowMode,
+    bool? sharpBorders,
     double? windowWidth,
     double? windowHeight,
     double? windowOffsetX,
@@ -340,6 +343,7 @@ class UserSettings {
       paletteType: paletteType ?? this.paletteType,
       customPaletteColor: customPaletteColor ?? this.customPaletteColor,
       floatingWindowMode: floatingWindowMode ?? this.floatingWindowMode,
+      sharpBorders: sharpBorders ?? this.sharpBorders,
       windowWidth: windowWidth ?? this.windowWidth,
       windowHeight: windowHeight ?? this.windowHeight,
       windowOffsetX: windowOffsetX ?? this.windowOffsetX,
@@ -414,6 +418,7 @@ class UserSettings {
         'paletteType': paletteType.name,
         'customPaletteColor': customPaletteColor,
         'floatingWindowMode': floatingWindowMode,
+        'sharpBorders': sharpBorders,
         'windowWidth': windowWidth,
         'windowHeight': windowHeight,
         'windowOffsetX': windowOffsetX,
@@ -580,6 +585,7 @@ class UserSettings {
       paletteType: parsedPalette,
       customPaletteColor: json['customPaletteColor'] as int?,
       floatingWindowMode: (json['floatingWindowMode'] as bool?) ?? false,
+      sharpBorders: (json['sharpBorders'] as bool?) ?? false,
       windowWidth: (json['windowWidth'] as num?)?.toDouble() ?? 1152.0,
       windowHeight: (json['windowHeight'] as num?)?.toDouble() ?? 720.0,
       windowOffsetX: (json['windowOffsetX'] as num?)?.toDouble(),

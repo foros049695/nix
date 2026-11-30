@@ -258,7 +258,7 @@ class _NixLibraryViewState extends State<NixLibraryView> {
     }).toList();
 
     return Container(
-      color: NixColors.background,
+      color: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -266,7 +266,7 @@ class _NixLibraryViewState extends State<NixLibraryView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
-              color: NixColors.surfaceDock,
+              color: NixColors.surfaceDock.withValues(alpha: 0.65),
               border: Border(bottom: BorderSide(color: NixColors.surfaceBorder)),
             ),
             child: Row(
@@ -476,8 +476,8 @@ class _NixLibraryViewState extends State<NixLibraryView> {
   Widget _buildBookCard(CulturalItem book) {
     return Container(
       decoration: BoxDecoration(
-        color: NixColors.surfaceCard,
-        borderRadius: BorderRadius.circular(NixTokens.radiusSm),
+        color: NixColors.surfaceCard.withValues(alpha: 0.7),
+        borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(NixTokens.radiusSm),
         border: Border.all(
           color: NixColors.surfaceBorder,
           width: 1,
