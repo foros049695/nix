@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/models/nix_notification.dart';
 import '../../core/theme/nix_colors.dart';
+import '../../core/theme/nix_emoji_text.dart';
 import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
 
@@ -197,7 +198,7 @@ class NotificationCenterDialog extends StatelessWidget {
                                         ],
                                       ),
                                       const SizedBox(height: 4),
-                                      Text(
+                                      EmojiText(
                                         item.title,
                                         style: TextStyle(
                                           fontSize: 13,
@@ -208,7 +209,7 @@ class NotificationCenterDialog extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
+                                      EmojiText(
                                         item.body,
                                         style: TextStyle(
                                           fontSize: 12,

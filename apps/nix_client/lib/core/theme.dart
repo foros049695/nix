@@ -92,6 +92,8 @@ class NixTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'NixSans',
+      fontFamilyFallback: const ['NixEmoji', 'Noto Color Emoji', 'NixJapanese'],
       brightness: scheme.brightness,
       scaffoldBackgroundColor: scheme.background,
       primaryColor: palette.primaryAccent,

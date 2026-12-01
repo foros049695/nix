@@ -19,6 +19,7 @@ import 'work_share_card.dart';
 import '../../core/models/channel.dart';
 import '../profile/nix_user_avatar.dart';
 import 'channel_comments_sheet.dart';
+import '../emoji/nix_emoji_picker.dart';
 
 class MessageBubble extends StatefulWidget {
   final Message message;
@@ -31,7 +32,8 @@ class MessageBubble extends StatefulWidget {
 
 class _MessageBubbleState extends State<MessageBubble> {
   Future<void> _react(BuildContext context, NixState state) async {
-    final emoji = await showReactionPicker(context);
+    // Ancora o seletor no balão da mensagem (contexto do State), não no menu.
+    final emoji = await showReactionPicker(context, anchor: globalRectOf(this.context));
     if (context.mounted && emoji != null) state.toggleMessageReaction(widget.message.id, emoji);
   }
 
@@ -597,7 +599,15 @@ class _MessageBubbleState extends State<MessageBubble> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(entry.key, style: const TextStyle(fontSize: 11, fontFamilyFallback: ['NixEmoji'])),
+                                Text(
+                                  entry.key,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontFamily: 'NixEmoji',
+                                    fontFamilyFallback: ['Noto Color Emoji', 'NixJapanese'],
+                                    height: 1.15,
+                                  ),
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${entry.value}',

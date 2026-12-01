@@ -10,7 +10,7 @@ import '../navigation/interface_wallpaper_layer.dart';
 import 'chat_inline_format.dart';
 import '../../core/rich_text/nix_rich_text_controller.dart';
 import 'direct_poll_widgets.dart';
-import 'emoji_catalog.dart';
+import '../emoji/nix_emoji_picker.dart';
 import 'chat_attachment_pickers.dart';
 import 'image_quality_dialog.dart';
 import 'offline_location_picker_dialog.dart';
@@ -51,15 +51,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
   final _controller = NixRichTextController();
   final _focusNode = FocusNode();
   final _keyboardFocusNode = FocusNode(skipTraversal: true);
-  final _emojiSearchController = TextEditingController();
 
   final List<String> _pendingAttachments = [];
   bool _showEmojiPicker = false;
   bool _pickingAttachments = false;
-  String _selectedEmojiCategory = 'Sorrisos';
-  String _emojiSearchQuery = '';
   String? _lastLoadedEditId;
-  final List<String> _recentEmojis = ['⚡', '🛡️', '🔒', '🔥', '💿', '🤝'];
 
   // Gestos Telegram para Mensagem de Voz (Segurar para gravar, arrastar para travar)
   bool _isVoiceRecording = false;
@@ -70,28 +66,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
   Offset? _voiceDragOrigin;
   double _voiceDragDy = 0.0;
   double _voiceDragDx = 0.0;
-
-  static const Map<String, String> _emojiKeywords = {
-    '😀': 'sorriso feliz alegre smile',
-    '😎': 'oculos cool descolado',
-    '👍': 'joinha positivo ok sim',
-    '🤝': 'acordo aperto mao parceria',
-    '🔒': 'cadeado seguro cripto fechado',
-    '🔓': 'aberto desbloqueado',
-    '🛡️': 'escudo seguranca defesa verificado',
-    '⚡': 'raio rapido energia flash',
-    '🔥': 'fogo alta tendencia',
-    '🔑': 'chave acesso senha',
-    '📡': 'antena radio rede tor',
-    '📌': 'fixar pin alfinete',
-    '🎬': 'filme cinema',
-    '📚': 'livros biblioteca estudo',
-    '🎧': 'musica audio fone',
-    '💿': 'disco vinil album',
-    '✓': 'check verificado ok',
-    '✨': 'brilho novo',
-    '👁️': 'olho privacidade',
-  };
 
   bool _hasText = false;
 
@@ -119,7 +93,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
     _controller.dispose();
     _focusNode.dispose();
     _keyboardFocusNode.dispose();
-    _emojiSearchController.dispose();
     super.dispose();
   }
 
@@ -501,11 +474,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   void _insertEmoji(String emoji) {
-    if (!_recentEmojis.contains(emoji)) {
-      _recentEmojis.insert(0, emoji);
-      if (_recentEmojis.length > 14) _recentEmojis.removeLast();
-    }
-
     final text = _controller.text;
     final selection = _controller.selection;
     final start = selection.start >= 0 ? selection.start : text.length;
@@ -516,22 +484,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
       selection: TextSelection.collapsed(offset: start + emoji.length),
     );
     _focusNode.requestFocus();
-  }
-
-  List<String> get _currentDisplayEmojis {
-    final q = _emojiSearchQuery.trim().toLowerCase();
-    if (q.isNotEmpty) {
-      final all = nixEmojiCategories.values.expand((e) => e).toSet().toList();
-      final matches = all.where((e) {
-        final kw = _emojiKeywords[e] ?? '';
-        return kw.contains(q) || e == q;
-      }).toList();
-      return matches.isNotEmpty ? matches : all;
-    }
-    if (_selectedEmojiCategory == 'Recentes') {
-      return _recentEmojis;
-    }
-    return nixEmojiCategories[_selectedEmojiCategory] ?? [];
   }
 
   @override
@@ -561,89 +513,21 @@ class _ChatInputBarState extends State<ChatInputBar> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Seletor de Emojis Completo com Categorias, Busca e Inserção no Cursor
+        // Seletor de Emojis Unificado Compacto (Estilo Telegram)
         if (_showEmojiPicker && MediaQuery.viewInsetsOf(context).bottom == 0)
-          Container(
-            height: 256,
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: NixColors.surfaceElevatedHigh,
-              border: Border(
-                  top: BorderSide(
-                      color: NixColors.surfaceBorderStrong, width: 1)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _categoryChip(
-                                context, 'Recentes', Icons.history_rounded),
-                            for (final category in nixEmojiCategories.keys)
-                              _categoryChip(context, category, Icons.emoji_emotions_outlined),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(Icons.close,
-                          size: 16, color: NixColors.textMuted),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => setState(() => _showEmojiPicker = false),
-                    ),
-                  ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 416, maxHeight: 304),
+                child: NixEmojiPicker(
+                  key: const Key('chat_inline_emoji_picker'),
+                  title: 'Emojis',
+                  onSelected: _insertEmoji,
+                  onClose: () => setState(() => _showEmojiPicker = false),
                 ),
-                const SizedBox(height: 6),
-                TextField(
-                  key: const Key('emoji_search_input'),
-                  controller: _emojiSearchController,
-                  onChanged: (v) => setState(() => _emojiSearchQuery = v),
-                  style: TextStyle(color: NixColors.textPrimary, fontSize: 12),
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Pesquisar emoji (ex: escudo, fogo, livro, chave)...',
-                    isDense: true,
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: GridView.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 10,
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 6,
-                    ),
-                    itemCount: _currentDisplayEmojis.length,
-                    itemBuilder: (context, idx) {
-                      final e = _currentDisplayEmojis[idx];
-                      return InkWell(
-                        onTap: () => _insertEmoji(e),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: NixColors.surfaceCard,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: NixColors.surfaceBorder),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(e, style: const TextStyle(fontSize: 18, fontFamilyFallback: ['NixEmoji'])),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
 
@@ -1194,48 +1078,6 @@ class _ChatInputBarState extends State<ChatInputBar> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _categoryChip(BuildContext context, String title, IconData icon) {
-    final selected = _selectedEmojiCategory == title;
-    final accent = context.accentColor;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: InkWell(
-        onTap: () => setState(() => _selectedEmojiCategory = title),
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: selected ? accent : NixColors.surfaceCard,
-            borderRadius: BorderRadius.circular(6),
-            border:
-                Border.all(color: selected ? accent : NixColors.surfaceBorder),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon,
-                  size: 12,
-                  color: selected
-                      ? context.onAccentColor
-                      : NixColors.textSecondary),
-              const SizedBox(width: 4),
-              Text(
-                title,
-                style: TextStyle(
-                  color: selected
-                      ? context.onAccentColor
-                      : NixColors.textSecondary,
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

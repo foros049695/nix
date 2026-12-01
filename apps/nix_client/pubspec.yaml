@@ -41,7 +41,26 @@ flutter:
     - assets/fonts/PixelifySans-OFL.txt
     - assets/fonts/NotoEmoji-OFL.txt
     - assets/fonts/NixJapanese-OFL.txt
+    - assets/fonts/Roboto_LICENSE.txt
   fonts:
+    - family: NixSans
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Roboto-Italic.ttf
+          style: italic
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 600
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
+    - family: NixMono
+      fonts:
+        - asset: assets/fonts/NotoSansMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansMono-Bold.ttf
+          weight: 700
     - family: PixelifySans
       fonts:
         - asset: assets/fonts/PixelifySans-Regular.ttf

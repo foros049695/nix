@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../theme/nix_emoji_text.dart';
 
 /// Tipos de blocos estruturais suportados pelo editor WYSIWYG.
 enum RichBlockType {
@@ -808,7 +809,7 @@ class NixRichTextController extends TextEditingController {
             );
           }
 
-          lineChildren.add(TextSpan(text: segmentText, style: segStyle));
+          lineChildren.addAll(splitEmojiSpans(segmentText, segStyle));
           currentPos = nextBoundary;
         }
       }

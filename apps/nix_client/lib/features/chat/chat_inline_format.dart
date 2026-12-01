@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:markdown/markdown.dart' as md;
 import '../../core/rich_text/nix_rich_text_controller.dart';
+import '../../core/theme/nix_emoji_text.dart';
 import 'external_link_dialog.dart';
 
 enum ChatInlineFormat {
@@ -257,13 +258,13 @@ class ChatInlineText extends StatelessWidget {
     final spans = <InlineSpan>[];
     final matches = _urlRegex.allMatches(text);
     if (matches.isEmpty) {
-      return [TextSpan(text: text, style: baseStyle)];
+      return splitEmojiSpans(text, baseStyle);
     }
 
     var lastIndex = 0;
     for (final match in matches) {
       if (match.start > lastIndex) {
-        spans.add(TextSpan(text: text.substring(lastIndex, match.start), style: baseStyle));
+        spans.addAll(splitEmojiSpans(text.substring(lastIndex, match.start), baseStyle));
       }
       final url = match.group(0)!;
       spans.add(
@@ -283,7 +284,7 @@ class ChatInlineText extends StatelessWidget {
       lastIndex = match.end;
     }
     if (lastIndex < text.length) {
-      spans.add(TextSpan(text: text.substring(lastIndex), style: baseStyle));
+      spans.addAll(splitEmojiSpans(text.substring(lastIndex), baseStyle));
     }
     return spans;
   }

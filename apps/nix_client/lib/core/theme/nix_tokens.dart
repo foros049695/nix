@@ -110,9 +110,12 @@ class NixTokens {
   );
 
   // Estilos tipográficos base
+  static const List<String> _emojiFallback = ['NixEmoji', 'Noto Color Emoji', 'NixJapanese'];
+
   static TextStyle headingLarge([double scale = 1.0]) => TextStyle(
         color: NixColors.textPrimary,
         fontFamily: 'PixelifySans',
+        fontFamilyFallback: _emojiFallback,
         fontSize: 22 * scale,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
@@ -121,6 +124,7 @@ class NixTokens {
   static TextStyle headingMedium([double scale = 1.0]) => TextStyle(
         color: NixColors.textPrimary,
         fontFamily: 'PixelifySans',
+        fontFamilyFallback: _emojiFallback,
         fontSize: 17 * scale,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
@@ -128,21 +132,26 @@ class NixTokens {
 
   static TextStyle labelUppercase([double scale = 1.0]) => TextStyle(
         color: NixColors.textMuted,
-        fontSize: 11 * scale,
+        fontFamily: 'NixSans',
+        fontFamilyFallback: _emojiFallback,
+        fontSize: 11.5 * scale,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.9,
       );
 
   static TextStyle bodyRegular([double scale = 1.0]) => TextStyle(
         color: NixColors.textPrimary,
+        fontFamily: 'NixSans',
+        fontFamilyFallback: _emojiFallback,
         fontSize: 14 * scale,
         height: 1.4,
       );
 
   static TextStyle monoCode({double? size, double scale = 1.0, Color? color}) => TextStyle(
         color: color ?? NixColors.textSecondary,
-        fontSize: size ?? (12 * scale),
-        fontFamily: 'monospace',
-        letterSpacing: 0.5,
+        fontSize: size ?? (12.5 * scale),
+        fontFamily: 'NixMono',
+        fontFamilyFallback: _emojiFallback,
+        letterSpacing: 0.4,
       );
 }

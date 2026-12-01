@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../emoji/nix_emoji_picker.dart';
 
 const _icons = <(String, String, IconData)>[
   ('i:shield', 'Escudo', Icons.shield_outlined),
@@ -16,49 +17,6 @@ const _icons = <(String, String, IconData)>[
   ('i:film', 'Filme', Icons.movie_outlined),
   ('i:stars', 'Estrela', Icons.star_outline),
   ('i:work', 'Trabalho', Icons.work_outline),
-];
-
-const _emojis = <(String, String)>[
-  ('🛡️', 'Escudo'),
-  ('📡', 'Antena'),
-  ('🔒', 'Cadeado'),
-  ('⚡', 'Raio'),
-  ('🌐', 'Globo'),
-  ('🦊', 'Raposa'),
-  ('🦉', 'Coruja'),
-  ('🎮', 'Controle de jogo'),
-  ('🎵', 'Nota musical'),
-  ('🎧', 'Fones'),
-  ('🎬', 'Cinema'),
-  ('📚', 'Livros'),
-  ('💻', 'Computador'),
-  ('🌙', 'Lua'),
-  ('⭐', 'Estrela'),
-  ('🔥', 'Fogo'),
-  ('🚀', 'Foguete'),
-  ('🎨', 'Paleta'),
-  ('🧭', 'Bússola'),
-  ('📌', 'Marcador'),
-  ('💡', 'Ideia'),
-  ('✅', 'Concluído'),
-  ('🎉', 'Festa'),
-  ('😊', 'Sorriso'),
-  ('😂', 'Rindo'),
-  ('😍', 'Adorei'),
-  ('👍', 'Positivo'),
-  ('👋', 'Olá'),
-  ('🤔', 'Pensando'),
-  ('😎', 'Óculos'),
-  ('👀', 'Olhos'),
-  ('✨', 'Brilho'),
-  ('💜', 'Coração roxo'),
-  ('👾', 'Alien'),
-  ('☕', 'Café'),
-  ('🎯', 'Alvo'),
-  ('💬', 'Balão de chat'),
-  ('📷', 'Câmera'),
-  ('📦', 'Caixa'),
-  ('🗺️', 'Mapa'),
 ];
 
 class NixSymbol extends StatelessWidget {
@@ -82,7 +40,8 @@ class NixSymbol extends StatelessWidget {
         color: color,
         fontSize: size,
         fontWeight: FontWeight.w600,
-        fontFamilyFallback: const ['NixEmoji'],
+        fontFamily: 'NixEmoji',
+        fontFamilyFallback: nixEmojiFontFallback,
       ),
     );
   }
@@ -98,17 +57,20 @@ Future<String?> showNixSymbolPicker(BuildContext context, String selected) {
         title: const Text('Escolher ícone ou emoji'),
         content: SizedBox(
           width: 390,
-          height: MediaQuery.sizeOf(context).height < 650 ? 216 : 292,
+          height: MediaQuery.sizeOf(context).height < 650 ? 280 : 350,
           child: Column(
             children: [
               const TabBar(tabs: [Tab(text: 'Ícones'), Tab(text: 'Emojis')]),
+              const SizedBox(height: 6),
               Expanded(
                 child: TabBarView(
                   children: [
                     _SymbolGrid([
                       for (final (id, label, _) in _icons) (id, label),
                     ], selected),
-                    _SymbolGrid(_emojis, selected),
+                    NixEmojiPicker(
+                      onSelected: (emoji) => Navigator.pop(context, emoji),
+                    ),
                   ],
                 ),
               ),
@@ -136,7 +98,7 @@ class _SymbolGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return GridView.extent(
-      maxCrossAxisExtent: 62,
+      maxCrossAxisExtent: 56,
       mainAxisSpacing: 4,
       crossAxisSpacing: 4,
       padding: const EdgeInsets.only(top: 8),
@@ -152,7 +114,7 @@ class _SymbolGrid extends StatelessWidget {
                   )
                 : null,
             onPressed: () => Navigator.pop(context, value),
-            icon: NixSymbol(value, size: 23),
+            icon: NixSymbol(value, size: 22),
           ),
       ],
     );
