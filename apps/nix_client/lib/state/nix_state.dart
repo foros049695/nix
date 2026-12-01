@@ -23,6 +23,7 @@ import '../core/media/local_audio_library_service.dart';
 import '../core/media/pager_playlist.dart';
 import '../core/models/user_profile.dart';
 import '../core/models/direct_message.dart';
+import '../core/models/interface_wallpaper.dart';
 import '../core/models/user_settings.dart';
 import '../core/network/transport_profile.dart';
 import '../core/network/hybrid_network_coordinator.dart';
@@ -3523,12 +3524,40 @@ class NixState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _matrixRainEnabled = false;
-  bool get matrixRainEnabled => _matrixRainEnabled;
+  NixWallpaperEffectMode get wallpaperEffectMode =>
+      _settings.interfaceWallpaper.effectMode;
 
+  bool get matrixRainEnabled =>
+      _settings.interfaceWallpaper.effectMode !=
+      NixWallpaperEffectMode.amoledNone;
+
+  /// Cicla entre os modos de wallpaper (AMOLED Puro -> Matrix Rain -> CRT/Scanlines -> CyberGrid -> Starfield -> Pixel Rain -> Static Noise).
   void toggleMatrixRain() {
-    _matrixRainEnabled = !_matrixRainEnabled;
-    notifyListeners();
+    const cycle = [
+      NixWallpaperEffectMode.amoledNone,
+      NixWallpaperEffectMode.matrixRain,
+      NixWallpaperEffectMode.crtScanlines,
+      NixWallpaperEffectMode.cyberGrid,
+      NixWallpaperEffectMode.starfield,
+      NixWallpaperEffectMode.pixelRain,
+      NixWallpaperEffectMode.staticNoise,
+    ];
+    final current = _settings.interfaceWallpaper.effectMode;
+    final idx = cycle.indexOf(current);
+    final next = idx < 0 ? NixWallpaperEffectMode.matrixRain : cycle[(idx + 1) % cycle.length];
+    setWallpaperEffectMode(next);
+  }
+
+  void setWallpaperEffectMode(NixWallpaperEffectMode mode) {
+    final currentWall = _settings.interfaceWallpaper;
+    updateSettings(
+      _settings.copyWith(
+        interfaceWallpaper: currentWall.copyWith(
+          effectMode: mode,
+          opacity: currentWall.opacity < 0.08 ? 0.28 : currentWall.opacity,
+        ),
+      ),
+    );
   }
 
   void selectHomeSubTab(HomeSubTab tab) {

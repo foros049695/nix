@@ -447,36 +447,188 @@ class _SettingsCenterState extends State<SettingsCenter> {
     final value = settings.interfaceWallpaper;
     void save(InterfaceWallpaper wallpaper) =>
         state.updateSettings(state.settings.copyWith(interfaceWallpaper: wallpaper));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _sectionHeader('Fundo da interface', 'Escolha uma imagem ou vídeo local e ajuste a leitura dos painéis.'),
-      WorkspaceBannerField(
-        label: 'Imagem ou vídeo de fundo',
-        banner: value.image,
-        onChanged: (image) => save(image == null
-            ? const InterfaceWallpaper()
-            : value.copyWith(
-                image: image,
-                animated: image.path.toLowerCase().endsWith('.webp') ||
-                    image.path.toLowerCase().endsWith('.gif') ||
-                    image.path.toLowerCase().endsWith('.mp4') ||
-                    image.path.toLowerCase().endsWith('.webm'),
-              )),
-      ),
-      if (value.image != null) ...[
-        _sliderCard(title: 'Opacidade', value: value.opacity, max: .42,
-            onChanged: (v) => save(state.settings.interfaceWallpaper.copyWith(opacity: v))),
-        _sliderCard(title: 'Escurecimento', value: value.shade, max: .75,
-            onChanged: (v) => save(state.settings.interfaceWallpaper.copyWith(shade: v))),
-        _sliderCard(title: 'Desfoque', value: value.blur, max: 12,
-            onChanged: (v) => save(state.settings.interfaceWallpaper.copyWith(blur: v))),
-        SwitchListTile(
-          title: const Text('Animar fundo compatível'),
-          value: value.animated,
-          onChanged: (v) => save(value.copyWith(animated: v)),
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(
+          'Fundo da Interface, Wallpapers & Otimização',
+          'Escolha entre os 8 modos visuais (AMOLED Puro sem animação, efeitos retrofuturistas ou imagem estática) e calibre FPS, densidade e economia de recursos.',
         ),
+
+        // Modo de Economia de Recursos para Hardware Modesto (6 GB RAM / iGPU)
+        SwitchListTile(
+          key: const Key('settings_resource_saver_switch'),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          title: const Text(
+            'Modo de Economia de Recursos (Hardware Modesto)',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          subtitle: const Text(
+            'Desativa blurs pesados (BackdropFilter) nos painéis de vidro, reduz densidade procedural e limita FPS em segundo plano.',
+            style: TextStyle(fontSize: 11.5),
+          ),
+          value: settings.resourceSaverMode,
+          onChanged: (v) =>
+              state.updateSettings(state.settings.copyWith(resourceSaverMode: v)),
+        ),
+        const SizedBox(height: 10),
+
+        const Text(
+          'MODOS DE FUNDO & WALLPAPERS (8 OPÇÕES)',
+          style: TextStyle(
+            fontFamily: 'NixMono',
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in NixWallpaperEffectMode.values)
+              ChoiceChip(
+                key: Key('wallpaper_mode_${mode.slug}'),
+                label: Text(mode.label, style: const TextStyle(fontSize: 11.5)),
+                selected: value.effectMode == mode,
+                selectedColor: NixColors.accentPrimary.withValues(alpha: 0.28),
+                onSelected: (_) => save(
+                  value.copyWith(
+                    effectMode: mode,
+                    opacity: value.opacity < 0.08 ? 0.28 : value.opacity,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        if (value.effectMode == NixWallpaperEffectMode.customStatic) ...[
+          WorkspaceBannerField(
+            label: 'Imagem ou vídeo de fundo personalizado',
+            banner: value.image,
+            onChanged: (image) => save(
+              image == null
+                  ? value.copyWith(
+                      clearImage: true,
+                      effectMode: NixWallpaperEffectMode.amoledNone,
+                    )
+                  : value.copyWith(
+                      image: image,
+                      effectMode: NixWallpaperEffectMode.customStatic,
+                      animated: image.path.toLowerCase().endsWith('.webp') ||
+                          image.path.toLowerCase().endsWith('.gif') ||
+                          image.path.toLowerCase().endsWith('.mp4') ||
+                          image.path.toLowerCase().endsWith('.webm'),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+
+        if (value.effectMode != NixWallpaperEffectMode.amoledNone) ...[
+          _sliderCard(
+            title: 'Opacidade do Fundo',
+            value: value.opacity.clamp(0.05, 0.85),
+            max: .85,
+            onChanged: (v) =>
+                save(state.settings.interfaceWallpaper.copyWith(opacity: v)),
+          ),
+        ],
+
+        if (value.effectMode.isProceduralAnimated) ...[
+          _sliderCard(
+            title: 'Intensidade Visual',
+            value: value.effectIntensity,
+            max: 1.0,
+            onChanged: (v) => save(
+              state.settings.interfaceWallpaper.copyWith(
+                effectIntensity: v.clamp(0.1, 1.0),
+              ),
+            ),
+          ),
+          _sliderCard(
+            title: 'Velocidade da Animação',
+            value: value.effectSpeed,
+            max: 2.0,
+            onChanged: (v) => save(
+              state.settings.interfaceWallpaper.copyWith(
+                effectSpeed: v.clamp(0.2, 2.0),
+              ),
+            ),
+          ),
+          _sliderCard(
+            title: 'Densidade de Partículas / Linhas',
+            value: value.effectDensity,
+            max: 1.0,
+            onChanged: (v) => save(
+              state.settings.interfaceWallpaper.copyWith(
+                effectDensity: v.clamp(0.2, 1.0),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'LIMITE DE QUADROS (FPS CAP)',
+            style: TextStyle(
+              fontFamily: 'NixMono',
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final fps in const [15, 24, 30, 60])
+                ChoiceChip(
+                  key: Key('wallpaper_fps_$fps'),
+                  label: Text('$fps FPS', style: const TextStyle(fontSize: 11)),
+                  selected: value.fpsCap == fps,
+                  onSelected: (_) => save(
+                    state.settings.interfaceWallpaper.copyWith(fpsCap: fps),
+                  ),
+                ),
+            ],
+          ),
+          SwitchListTile(
+            title: const Text('Pausar efeito automaticamente sem foco / minimizado'),
+            subtitle: const Text('Zera o consumo de CPU do efeito quando você alterna para outra janela.'),
+            value: value.pauseWhenUnfocused,
+            onChanged: (v) => save(value.copyWith(pauseWhenUnfocused: v)),
+          ),
+        ],
+
+        if (value.effectMode == NixWallpaperEffectMode.customStatic &&
+            value.image != null) ...[
+          _sliderCard(
+            title: 'Escurecimento',
+            value: value.shade,
+            max: .75,
+            onChanged: (v) =>
+                save(state.settings.interfaceWallpaper.copyWith(shade: v)),
+          ),
+          _sliderCard(
+            title: 'Desfoque',
+            value: value.blur,
+            max: 12,
+            onChanged: (v) =>
+                save(state.settings.interfaceWallpaper.copyWith(blur: v)),
+          ),
+          SwitchListTile(
+            title: const Text('Animar mídia compatível (GIF/WebP)'),
+            value: value.animated,
+            onChanged: (v) => save(value.copyWith(animated: v)),
+          ),
+        ],
+
         SwitchListTile(
           title: const Text('Painéis Translúcidos (Efeito Vidro)'),
-          subtitle: const Text('Permite que o wallpaper apareça suavemente sob Fóruns, Mercado Cripto, Acervo e Mensagens.'),
+          subtitle: const Text(
+            'Permite que o wallpaper apareça suavemente sob cabeçalhos, barras laterais e painéis.',
+          ),
           value: value.translucentPanels,
           onChanged: (v) => save(value.copyWith(translucentPanels: v)),
         ),
@@ -485,14 +637,16 @@ class _SettingsCenterState extends State<SettingsCenter> {
             title: 'Opacidade dos Painéis',
             value: value.panelOpacity,
             max: .95,
-            onChanged: (v) => save(value.copyWith(panelOpacity: v.clamp(0.05, 0.95))),
+            onChanged: (v) =>
+                save(value.copyWith(panelOpacity: v.clamp(0.05, 0.95))),
           ),
-        TextButton(
+        TextButton.icon(
           onPressed: () => save(const InterfaceWallpaper()),
-          child: const Text('Restaurar fundo padrão'),
+          icon: const Icon(Icons.restart_alt_rounded, size: 16),
+          label: const Text('Restaurar AMOLED Puro (Sem Animação)'),
         ),
       ],
-    ]);
+    );
   }
 
   // ================= 5.0 APARÊNCIA — DARK YELLOW, LIGHT YELLOW & AMOLED =================

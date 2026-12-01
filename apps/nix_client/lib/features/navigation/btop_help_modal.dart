@@ -266,7 +266,7 @@ class BtopHelpModal extends StatelessWidget {
                       onPressed: () => Navigator.of(context).pop(),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: NixColors.accentPrimary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: NixColors.onAccent,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(

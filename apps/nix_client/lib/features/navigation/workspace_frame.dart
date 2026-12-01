@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/models/direct_message.dart';
-import '../../core/theme/nix_colors.dart';
 import '../../state/nix_state.dart';
 import '../chat/conversation_info_panel.dart';
 import '../design/nix_surfaces.dart';
@@ -11,7 +10,6 @@ import '../home/home_sidebar.dart';
 import '../members/members_panel.dart';
 import '../media/cultural_work_sheet.dart';
 import 'btop_help_modal.dart';
-import 'matrix_rain.dart';
 import 'channels_sidebar.dart';
 import 'panel_resize_divider.dart';
 import 'resizable_window_frame.dart';
@@ -116,6 +114,14 @@ class NixDesktopWorkspace extends StatelessWidget {
       return KeyEventResult.handled;
     }
 
+    if (event.logicalKey == LogicalKeyboardKey.keyW &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isAltPressed &&
+        !HardwareKeyboard.instance.isMetaPressed) {
+      state.toggleMatrixRain();
+      return KeyEventResult.handled;
+    }
+
     // Atalhos 1-9 para Workspaces unificados
     if (event.logicalKey == LogicalKeyboardKey.digit1) {
       WorkspaceTab.home.open(state);
@@ -187,8 +193,6 @@ class NixDesktopWorkspace extends StatelessWidget {
             : isSpace && state.isMembersPanelOpen
                 ? const MembersPanel()
                 : null;
-    final showMatrixRain = state.matrixRainEnabled;
-
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) => _handleGlobalKeyEvent(node, event, context),
@@ -196,20 +200,8 @@ class NixDesktopWorkspace extends StatelessWidget {
         backgroundColor: Colors.transparent,
         body: ResizableWindowFrame(
           isFloating: state.settings.floatingWindowMode,
-          child: Stack(
-            fit: StackFit.expand,
+          child: Column(
             children: [
-              // Matrix Rain Wallpaper Layer se ativado
-              if (showMatrixRain)
-                Positioned.fill(
-                  child: MatrixRain(
-                    color: NixColors.accentPrimary,
-                    opacity: 0.28,
-                  ),
-                ),
-
-              Column(
-                children: [
                   Expanded(
                     child: LayoutBuilder(builder: (context, constraints) {
                       final width = constraints.maxWidth;
@@ -275,8 +267,6 @@ class NixDesktopWorkspace extends StatelessWidget {
                   ),
                 ],
               ),
-            ],
-          ),
         ),
       ),
     );

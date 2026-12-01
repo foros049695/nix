@@ -212,7 +212,7 @@ class _NixOffGridViewState extends State<NixOffGridView> {
                         onPressed: _isBroadcasting ? null : _broadcastBeacon,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: NixColors.accentPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: NixColors.onAccent,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 10),
                           shape: RoundedRectangleBorder(

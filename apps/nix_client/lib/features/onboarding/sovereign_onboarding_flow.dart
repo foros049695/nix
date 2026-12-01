@@ -655,7 +655,7 @@ class _SovereignOnboardingFlowState extends State<SovereignOnboardingFlow> {
                 onPressed: canAdvance ? _handleNextStepAction : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: NixColors.accentPrimary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: NixColors.onAccent,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4),

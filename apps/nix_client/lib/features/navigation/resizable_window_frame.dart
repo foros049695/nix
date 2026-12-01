@@ -62,6 +62,7 @@ class _ResizableWindowFrameState extends State<ResizableWindowFrame> {
       return InterfaceWallpaperLayer(
         wallpaper: wallpaper,
         reducedMotion: settings.reducedMotion,
+        resourceSaverMode: settings.resourceSaverMode,
         child: widget.child,
       );
     }
@@ -114,6 +115,7 @@ class _ResizableWindowFrameState extends State<ResizableWindowFrame> {
             child: InterfaceWallpaperLayer(
               wallpaper: wallpaper,
               reducedMotion: settings.reducedMotion,
+              resourceSaverMode: settings.resourceSaverMode,
               child: widget.child,
             ),
           ),

@@ -216,7 +216,7 @@ class SpacesDock extends StatelessWidget {
                   context: context,
                   key: const Key('quick_action_matrix_rain'),
                   shortcut: '[w]',
-                  label: nixState.matrixRainEnabled ? 'Wall: Matrix [ON]' : 'Wall: MatrixRain',
+                  label: 'Wall: ${nixState.wallpaperEffectMode.slug == "amoledNone" ? "AMOLED" : nixState.wallpaperEffectMode.label.split(" ").first}',
                   icon: Icons.grain_rounded,
                   isActive: nixState.matrixRainEnabled,
                   isCompact: isCompact,
