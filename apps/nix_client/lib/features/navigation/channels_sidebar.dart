@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/channel.dart';
@@ -5,6 +6,7 @@ import '../../core/models/forum_post.dart';
 import '../../core/models/space.dart';
 import '../../core/theme.dart';
 import '../../core/theme/nix_colors.dart';
+import '../../core/theme/nix_emoji_text.dart';
 import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
 import '../calls/active_call_bar.dart';
@@ -87,22 +89,32 @@ class ChannelsSidebar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [
-                      _chip(context, nixState, ConversationFilter.all, 'Todos'),
-                      const SizedBox(width: 4),
-                      _chip(context, nixState, ConversationFilter.unread,
-                          'Não lidos'),
-                      const SizedBox(width: 4),
-                      _chip(context, nixState, ConversationFilter.pinned,
-                          'Fixados'),
-                      const SizedBox(width: 4),
-                      _chip(context, nixState, ConversationFilter.channels,
-                          'Canais'),
-                    ],
+                ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: const {
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.mouse,
+                      PointerDeviceKind.trackpad,
+                      PointerDeviceKind.stylus,
+                    },
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _chip(context, nixState, ConversationFilter.all, 'Todos'),
+                        const SizedBox(width: 4),
+                        _chip(context, nixState, ConversationFilter.unread,
+                            'Não lidos'),
+                        const SizedBox(width: 4),
+                        _chip(context, nixState, ConversationFilter.pinned,
+                            'Fixados'),
+                        const SizedBox(width: 4),
+                        _chip(context, nixState, ConversationFilter.channels,
+                            'Canais'),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -203,58 +215,11 @@ class ChannelsSidebar extends StatelessWidget {
             ),
           ),
 
-          // Seletor rápido de espaços da pasta ativa + atalho para Mensagens Salvas
-          if (visibleSpaces.length > 1 || nixState.activeFolderId != 'all')
-            SizedBox(
-              height: 38,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                children: visibleSpaces.map((sp) {
-                  final active = sp.id == space.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: WorkspaceDragSource(
-                      id: sp.id,
-                      label: sp.name,
-                      child: InkWell(
-                        onTap: () => nixState.selectSpace(sp),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? context.accentColor.withValues(alpha: 0.2)
-                                : NixColors.surfaceCard,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: active
-                                  ? context.accentColor
-                                  : NixColors.surfaceBorder,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              sp.name,
-                              style: TextStyle(
-                                color: active
-                                    ? context.accentTextColor
-                                    : NixColors.textSecondary,
-                                fontSize: 11,
-                                fontWeight:
-                                    active ? FontWeight.w700 : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
+          // Seletor horizontal rolável de grupos/espaços (mouse wheel, drag, touchpad, setas e busca rápida)
+          if (visibleSpaces.isNotEmpty)
+            _HorizontalSpacesStrip(
+              spaces: visibleSpaces,
+              activeSpaceId: space.id,
             ),
 
           Divider(height: 1, color: NixColors.surfaceBorder),
@@ -855,6 +820,352 @@ class _ChannelItem extends StatelessWidget {
   }
 }
 
+class _HorizontalSpacesStrip extends StatefulWidget {
+  final List<Space> spaces;
+  final String activeSpaceId;
+
+  const _HorizontalSpacesStrip({
+    required this.spaces,
+    required this.activeSpaceId,
+  });
+
+  @override
+  State<_HorizontalSpacesStrip> createState() => _HorizontalSpacesStripState();
+}
+
+class _HorizontalSpacesStripState extends State<_HorizontalSpacesStrip> {
+  final ScrollController _scroll = ScrollController();
+  bool _canLeft = false;
+  bool _canRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_syncArrows);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncArrows());
+  }
+
+  @override
+  void didUpdateWidget(covariant _HorizontalSpacesStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncArrows());
+  }
+
+  void _syncArrows() {
+    if (!mounted || !_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final left = pos.pixels > 2;
+    final right = pos.pixels < pos.maxScrollExtent - 2;
+    if (left != _canLeft || right != _canRight) {
+      setState(() {
+        _canLeft = left;
+        _canRight = right;
+      });
+    }
+  }
+
+  void _step(double delta) {
+    if (!_scroll.hasClients) return;
+    final target = (_scroll.offset + delta)
+        .clamp(0.0, _scroll.position.maxScrollExtent);
+    _scroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_syncArrows);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showSpaceMenu(BuildContext context, NixState state, Space sp, Offset pos) async {
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx + 1, pos.dy + 1),
+      items: [
+        const PopupMenuItem(value: 'open', child: Text('Abrir Grupo / Comunidade')),
+        if (!sp.isAnnouncementOnly)
+          const PopupMenuItem(value: 'new_channel', child: Text('Novo Canal ou Sala')),
+        const PopupMenuItem(value: 'members', child: Text('Ver Membros & Permissões')),
+        ...state.folders.map((f) => PopupMenuItem(
+              value: 'folder:${f.id}',
+              child: Text('Mover para pasta "${f.name}"'),
+            )),
+      ],
+    );
+    if (!context.mounted || choice == null) return;
+    if (choice == 'open') {
+      state.selectSpace(sp);
+    } else if (choice == 'new_channel') {
+      state.selectSpace(sp);
+      showDialog<void>(context: context, builder: (_) => const CreateChannelDialog());
+    } else if (choice == 'members') {
+      state.selectSpace(sp);
+      if (!state.isMembersPanelOpen) state.toggleMembersPanel();
+    } else if (choice.startsWith('folder:')) {
+      state.assignItemToFolder(sp.id, choice.substring(7));
+    }
+  }
+
+  void _showAllSpacesPicker(BuildContext context, NixState state) {
+    var filter = '';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlg) {
+          final q = filter.trim().toLowerCase();
+          final matches = q.isEmpty
+              ? widget.spaces
+              : widget.spaces.where((s) => s.name.toLowerCase().contains(q)).toList();
+          return AlertDialog(
+            title: Text('Grupos & Comunidades (${widget.spaces.length})'),
+            content: SizedBox(
+              width: 420,
+              height: 400,
+              child: Column(
+                children: [
+                  TextField(
+                    key: const Key('all_spaces_search_input'),
+                    autofocus: true,
+                    onChanged: (v) => setDlg(() => filter = v),
+                    decoration: const InputDecoration(
+                      hintText: 'Filtrar grupo por nome...',
+                      prefixIcon: Icon(Icons.search_rounded, size: 18),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: matches.length,
+                      itemBuilder: (context, idx) {
+                        final sp = matches[idx];
+                        final selected = sp.id == widget.activeSpaceId;
+                        return ListTile(
+                          dense: true,
+                          selected: selected,
+                          leading: WorkspaceImage(
+                            path: sp.customImagePath,
+                            size: 30,
+                            fallback: CircleAvatar(
+                              radius: 15,
+                              backgroundColor: context.accentColor.withValues(alpha: 0.2),
+                              child: Text(
+                                sp.initials,
+                                style: TextStyle(
+                                  color: context.accentTextColor,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          title: EmojiText(sp.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(
+                            '${sp.channels.length} canais',
+                            style: TextStyle(color: NixColors.textMuted, fontSize: 11),
+                          ),
+                          trailing: sp.unreadCount > 0
+                              ? Badge.count(count: sp.unreadCount)
+                              : (selected ? Icon(Icons.check_rounded, color: context.accentTextColor, size: 18) : null),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            state.selectSpace(sp);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nixState = context.read<NixState>();
+    return SizedBox(
+      key: const Key('horizontal_spaces_strip'),
+      height: 40,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Row(
+          children: [
+            if (_canLeft || widget.spaces.length > 3)
+              SizedBox(
+                width: 24,
+                height: 32,
+                child: IconButton(
+                  key: const Key('spaces_scroll_left'),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Rolar grupos para a esquerda',
+                  onPressed: _canLeft ? () => _step(-180) : null,
+                  icon: Icon(
+                    Icons.chevron_left_rounded,
+                    size: 18,
+                    color: _canLeft ? NixColors.textPrimary : NixColors.textDisabled,
+                  ),
+                ),
+              ),
+            Expanded(
+              child: Listener(
+                onPointerSignal: (signal) {
+                  if (signal is PointerScrollEvent && _scroll.hasClients) {
+                    final delta = signal.scrollDelta.dx.abs() > signal.scrollDelta.dy.abs()
+                        ? signal.scrollDelta.dx
+                        : signal.scrollDelta.dy;
+                    final target = (_scroll.offset + delta)
+                        .clamp(0.0, _scroll.position.maxScrollExtent);
+                    _scroll.jumpTo(target);
+                  }
+                },
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: const {
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.mouse,
+                      PointerDeviceKind.trackpad,
+                      PointerDeviceKind.stylus,
+                    },
+                  ),
+                  child: ListView.builder(
+                    key: const Key('spaces_horizontal_listview'),
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    itemCount: widget.spaces.length,
+                    itemBuilder: (context, idx) {
+                      final sp = widget.spaces[idx];
+                      final active = sp.id == widget.activeSpaceId;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: WorkspaceDragSource(
+                          id: sp.id,
+                          label: sp.name,
+                          child: GestureDetector(
+                            onSecondaryTapDown: (d) =>
+                                _showSpaceMenu(context, nixState, sp, d.globalPosition),
+                            onLongPressStart: (d) =>
+                                _showSpaceMenu(context, nixState, sp, d.globalPosition),
+                            child: InkWell(
+                              key: Key('space_pill_${sp.id}'),
+                              onTap: () => nixState.selectSpace(sp),
+                              borderRadius: NixTokens.borderSm,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? context.accentColor.withValues(alpha: 0.22)
+                                      : NixColors.surfaceCard,
+                                  borderRadius: NixTokens.borderSm,
+                                  border: Border.all(
+                                    color: active ? context.accentColor : NixColors.surfaceBorder,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    WorkspaceImage(
+                                      path: sp.customImagePath,
+                                      size: 18,
+                                      fallback: Text(
+                                        sp.initials,
+                                        style: TextStyle(
+                                          color: active ? context.accentTextColor : NixColors.textMuted,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 112),
+                                      child: EmojiText(
+                                        sp.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: active ? context.accentTextColor : NixColors.textSecondary,
+                                          fontSize: 11.5,
+                                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    if (sp.unreadCount > 0) ...[
+                                      const SizedBox(width: 5),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: context.accentColor,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '${sp.unreadCount}',
+                                          style: TextStyle(
+                                            color: context.onAccentColor,
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            if (_canRight || widget.spaces.length > 3)
+              SizedBox(
+                width: 24,
+                height: 32,
+                child: IconButton(
+                  key: const Key('spaces_scroll_right'),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Rolar grupos para a direita',
+                  onPressed: _canRight ? () => _step(180) : null,
+                  icon: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: _canRight ? NixColors.textPrimary : NixColors.textDisabled,
+                  ),
+                ),
+              ),
+            if (widget.spaces.length > 2)
+              SizedBox(
+                width: 26,
+                height: 32,
+                child: IconButton(
+                  key: const Key('spaces_all_dialog_button'),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Ver todos os grupos (${widget.spaces.length})',
+                  onPressed: () => _showAllSpacesPicker(context, nixState),
+                  icon: Icon(Icons.grid_view_rounded, size: 15, color: NixColors.textSecondary),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _UserProfileBar extends StatelessWidget {
   const _UserProfileBar();
 
@@ -867,7 +1178,7 @@ class _UserProfileBar extends StatelessWidget {
       height: 54,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: NixColors.surfaceDock,
+        color: NixColors.surfaceDock.withValues(alpha: 0.55),
         border:
             Border(top: BorderSide(color: NixColors.surfaceBorder, width: 1)),
       ),

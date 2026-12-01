@@ -3395,17 +3395,45 @@ class NixState extends ChangeNotifier {
 
   // ================= NAVEGAÇÃO DE ÁREAS =================
 
-  void openHomePrivateArea({bool resetToDashboard = false, bool resetToCardId = false, bool resetToChats = false}) {
+  void _closeContextualPanels() {
+    _activeWorkDetail = null;
+    _isConversationInfoOpen = false;
+    _isMembersPanelOpen = false;
+  }
+
+  /// Retorna ao Dashboard central da Home preservando o estado das conversas e rascunhos.
+  void returnToHomeDashboard() {
+    _activeArea = NixActiveArea.homePrivate;
+    _homeSubTab = HomeSubTab.dashboard;
+    _isConversationInfoOpen = false;
+    _activeWorkDetail = null;
+    _clearTransientMessageModes();
+    notifyListeners();
+  }
+
+  void openHomePrivateArea({
+    bool resetToDashboard = false,
+    bool resetToCardId = false,
+    bool resetToChats = false,
+    bool toggleDashboard = false,
+  }) {
+    final wasInHome = _activeArea == NixActiveArea.homePrivate;
     _activeArea = NixActiveArea.homePrivate;
     _activeFolderId = 'private';
+    _activeWorkDetail = null;
+    _isMembersPanelOpen = false;
     if (resetToCardId) {
       _homeSubTab = HomeSubTab.cardId;
-      _selectedDm = null;
+      _isConversationInfoOpen = false;
     } else if (resetToDashboard) {
       _homeSubTab = HomeSubTab.dashboard;
-      _selectedDm = null;
-    } else if (resetToChats || _homeSubTab == HomeSubTab.dashboard) {
+      _isConversationInfoOpen = false;
+    } else if (toggleDashboard && wasInHome && _homeSubTab != HomeSubTab.dashboard) {
+      _homeSubTab = HomeSubTab.dashboard;
+      _isConversationInfoOpen = false;
+    } else if (resetToChats) {
       _homeSubTab = HomeSubTab.directChat;
+      _selectedDm ??= _directMessages.firstOrNull;
     }
     _clearTransientMessageModes();
     notifyListeners();
@@ -3413,11 +3441,13 @@ class NixState extends ChangeNotifier {
 
   void openExploreArea() {
     _activeArea = NixActiveArea.explore;
+    _closeContextualPanels();
     notifyListeners();
   }
 
   void openGithubDiscoveryArea() {
     _activeArea = NixActiveArea.github;
+    _closeContextualPanels();
     notifyListeners();
   }
 
@@ -3427,11 +3457,13 @@ class NixState extends ChangeNotifier {
   void openMoneroP2pArea({bool showWallet = false}) {
     _financeShowWallet = showWallet;
     _activeArea = NixActiveArea.moneroP2p;
+    _closeContextualPanels();
     notifyListeners();
   }
 
   void openMediaIndexArea() {
     _activeArea = NixActiveArea.mediaIndex;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     notifyListeners();
   }
@@ -3442,6 +3474,7 @@ class NixState extends ChangeNotifier {
   void openDownloadsArea({String? prefillSearch}) {
     _prefilledTorrentSearch = prefillSearch;
     _activeArea = NixActiveArea.downloads;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     notifyListeners();
   }
@@ -3452,12 +3485,14 @@ class NixState extends ChangeNotifier {
 
   void openArchiveArea() {
     _activeArea = NixActiveArea.archive;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     notifyListeners();
   }
 
   void openSpacesArea() {
     _activeArea = NixActiveArea.spaces;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     selectFolder('all');
     if (_spaces.isNotEmpty) {
@@ -3469,18 +3504,21 @@ class NixState extends ChangeNotifier {
 
   void openLibraryArea() {
     _activeArea = NixActiveArea.library;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     notifyListeners();
   }
 
   void openOffGridArea() {
     _activeArea = NixActiveArea.offGrid;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     notifyListeners();
   }
 
   void openSettingsArea() {
     _activeArea = NixActiveArea.settings;
+    _closeContextualPanels();
     _clearTransientMessageModes();
     notifyListeners();
   }
@@ -3508,9 +3546,8 @@ class NixState extends ChangeNotifier {
     }
     _activeArea = NixActiveArea.homePrivate;
     _homeSubTab = tab;
-    if (tab != HomeSubTab.directChat) {
-      _selectedDm = null;
-    }
+    _activeWorkDetail = null;
+    _isConversationInfoOpen = false;
     _clearTransientMessageModes();
     notifyListeners();
   }
@@ -3597,8 +3634,13 @@ class NixState extends ChangeNotifier {
   }
 
   void selectDirectMessage(DirectMessageThread dm) {
+    final changed = _selectedDm?.id != dm.id;
     _activeArea = NixActiveArea.homePrivate;
     _homeSubTab = HomeSubTab.directChat;
+    _activeWorkDetail = null;
+    if (changed) {
+      _isConversationInfoOpen = false;
+    }
     final idx = _directMessages.indexWhere((d) => d.id == dm.id);
     if (idx != -1) {
       _directMessages[idx] = _directMessages[idx].copyWith(unreadCount: 0);
@@ -5571,12 +5613,15 @@ class NixState extends ChangeNotifier {
 
   void selectSpace(Space space) {
     _activeArea = NixActiveArea.spaces;
+    _activeWorkDetail = null;
     _clearTransientMessageModes();
     if (channelsInActiveFolder(space).isEmpty) _activeFolderId = 'all';
     if (_currentSpace.id == space.id) {
       notifyListeners();
       return;
     }
+    _isConversationInfoOpen = false;
+    _isMembersPanelOpen = false;
     _currentSpace = space;
     if (space.channels.isNotEmpty) {
       _currentChannel = (channelsInActiveFolder(space).firstOrNull ?? space.channels.first);
@@ -5729,8 +5774,13 @@ class NixState extends ChangeNotifier {
     final stored = _findChannel(channel.id);
     if (stored == null || stored.spaceId != channel.spaceId ||
         stored.bannedMembers.contains(_ownWorkspaceIdentity)) return;
+    final channelChanged = _currentChannel.id != stored.id;
     channel = stored;
     _activeArea = NixActiveArea.spaces;
+    _activeWorkDetail = null;
+    if (channelChanged) {
+      _isConversationInfoOpen = false;
+    }
     _currentChannel = channel.copyWith(unreadCount: 0);
     // Zera badge de não lidas no espaço
     final sIdx = _spaces.indexWhere((s) => s.id == channel.spaceId);
@@ -6943,6 +6993,8 @@ class NixState extends ChangeNotifier {
     updateChannelSettings(channel.copyWith(customImagePath: path, clearCustomImage: path == null));
   }
 
+  static int _entitySeq = 0;
+
   void createChannel({
     required String name,
     required ChannelType type,
@@ -6952,8 +7004,9 @@ class NixState extends ChangeNotifier {
   }) {
     if (_currentSpace.isAnnouncementOnly) return;
     final cleanName = name.replaceAll(' ', '-').toLowerCase();
+    final seq = ++_entitySeq;
     final newChannel = Channel(
-      id: 'ch_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'ch_${DateTime.now().microsecondsSinceEpoch}_$seq',
       spaceId: _currentSpace.id,
       name: cleanName,
       topic: topic.isNotEmpty ? topic : 'Novo tópico de discussão segura.',
@@ -7004,7 +7057,8 @@ class NixState extends ChangeNotifier {
         .take(2)
         .join()
         .toUpperCase();
-    final spaceId = 'space_${DateTime.now().millisecondsSinceEpoch}';
+    final seq = ++_entitySeq;
+    final spaceId = 'space_${DateTime.now().microsecondsSinceEpoch}_$seq';
     final newSpace = Space(
       id: spaceId,
       name: name.trim(),
@@ -7017,7 +7071,7 @@ class NixState extends ChangeNotifier {
       ownerFingerprint: _ownWorkspaceIdentity,
       channels: [
         Channel(
-          id: 'ch_geral_${DateTime.now().millisecondsSinceEpoch}',
+          id: 'ch_geral_${DateTime.now().microsecondsSinceEpoch}_$seq',
           spaceId: spaceId,
           name: isAnnouncementChannel
               ? (name.trim().isNotEmpty ? name.trim() : 'Canal')

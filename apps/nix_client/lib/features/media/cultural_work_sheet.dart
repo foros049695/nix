@@ -134,32 +134,38 @@ class _CulturalWorkSheetState extends State<CulturalWorkSheet> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: isBook
-                              ? const Color(0xFFD97706).withValues(alpha: 0.15)
-                              : Colors.cyanAccent.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: isBook
-                                ? const Color(0xFFFBBF24).withValues(alpha: 0.4)
-                                : Colors.cyanAccent.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Text(
-                          isBook
-                              ? 'FICHA EDITORIAL · FIRESIDE FOLIO'
-                              : 'FICHA DA OBRA · ACERVO CULTURAL',
-                          style: TextStyle(
-                            color: isBook ? const Color(0xFFFBBF24) : Colors.cyanAccent.shade200,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isBook
+                                  ? const Color(0xFFD97706).withValues(alpha: 0.15)
+                                  : Colors.cyanAccent.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isBook
+                                    ? const Color(0xFFFBBF24).withValues(alpha: 0.4)
+                                    : Colors.cyanAccent.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Text(
+                              isBook
+                                  ? 'FICHA EDITORIAL · FIRESIDE FOLIO'
+                                  : 'FICHA DA OBRA · ACERVO CULTURAL',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isBook ? const Color(0xFFFBBF24) : Colors.cyanAccent.shade200,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      const Spacer(),
                       IconButton(
                         key: const Key('close_cultural_work_sheet_button'),
                         icon: const Icon(Icons.close_rounded, size: 20),
@@ -556,14 +562,18 @@ class _CulturalWorkSheetState extends State<CulturalWorkSheet> {
                                   children: [
                                     const Icon(Icons.menu_book_rounded, size: 16, color: Color(0xFFC084FC)),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      isManga
-                                          ? 'Organização de Volumes & Mangá (BookManager)'
-                                          : 'Organização de Volumes & E-book (BookManager)',
-                                      style: const TextStyle(
-                                        color: Color(0xFFC084FC),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                                    Expanded(
+                                      child: Text(
+                                        isManga
+                                            ? 'Organização de Volumes & Mangá (BookManager)'
+                                            : 'Organização de Volumes & E-book (BookManager)',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFFC084FC),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -598,6 +608,8 @@ class _CulturalWorkSheetState extends State<CulturalWorkSheet> {
                                     icon: const Icon(Icons.auto_stories_rounded, size: 16),
                                     label: const Text(
                                       'Gerenciar Volumes e Metadados (Kavita / Komga)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                     ),
                                   ),

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix_client/features/monero_p2p/monero_p2p_view.dart';
+import 'package:nix_client/features/navigation/spaces_dock.dart';
 import 'package:provider/provider.dart';
 import 'package:nix_client/core/models/channel.dart';
 import 'package:nix_client/core/models/direct_message.dart';
@@ -418,12 +419,12 @@ void main() {
     expect(state.verifyMoneroOrder(expiredOrder), isFalse);
 
     // 3. Modal Compartilhar App Offline (estilo Briar)
-    final shareOffline = find.byKey(const Key('home_nav_share_offline'));
+    final shareOffline = find.byKey(const Key('dock_share_offline_button'));
     await tester.scrollUntilVisible(
       shareOffline,
       100,
       scrollable: find.descendant(
-        of: find.byKey(const Key('home_sidebar_navigation')),
+        of: find.byType(SpacesDock),
         matching: find.byType(Scrollable),
       ),
     );

@@ -18,16 +18,15 @@ import 'resizable_window_frame.dart';
 import 'spaces_dock.dart';
 
 enum WorkspaceTab {
-  home('Início', '01 Home', Icons.dashboard_outlined, Icons.dashboard_rounded),
-  chats('Conversas', '02 Chats', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
-  spaces('Grupos', '03 Groups', Icons.forum_outlined, Icons.forum_rounded),
-  library('Acervo', '04 Library', Icons.local_library_outlined, Icons.local_library_rounded),
-  media('Acervo', '05 Media', Icons.queue_music_outlined, Icons.queue_music_rounded),
-  downloads('Downloads', '06 Downloads', Icons.downloading_outlined, Icons.downloading_rounded),
-  archive('Arquivo', '07 Archive', Icons.shield_outlined, Icons.shield_rounded),
-  market('Mercado', '08 Crypto', Icons.currency_exchange_rounded, Icons.currency_exchange_rounded),
-  offGrid('Off-Grid', '09 Off-grid', Icons.sensors_outlined, Icons.sensors_rounded),
-  settings('Ajustes', '10 Settings', Icons.settings_outlined, Icons.settings_rounded);
+  home('Início', '01 Home', Icons.home_outlined, Icons.home_rounded),
+  spaces('Grupos', '02 Groups', Icons.forum_outlined, Icons.forum_rounded),
+  library('Biblioteca', '03 Library', Icons.local_library_outlined, Icons.local_library_rounded),
+  media('Mídia', '04 Media', Icons.movie_outlined, Icons.movie_rounded),
+  downloads('Downloads', '05 Downloads', Icons.downloading_outlined, Icons.downloading_rounded),
+  archive('Arquivo', '06 Archive', Icons.shield_outlined, Icons.shield_rounded),
+  market('Mercado', '07 Crypto', Icons.currency_exchange_rounded, Icons.currency_exchange_rounded),
+  offGrid('Off-Grid', '08 Off-grid', Icons.sensors_outlined, Icons.sensors_rounded),
+  settings('Ajustes', '09 Settings', Icons.settings_outlined, Icons.settings_rounded);
 
   const WorkspaceTab(this.label, this.desktopLabel, this.icon, this.activeIcon);
 
@@ -36,12 +35,11 @@ enum WorkspaceTab {
   final IconData icon;
   final IconData activeIcon;
 
-  static const mobileTabs = [chats, spaces, media, archive, market];
+  static const mobileTabs = [home, spaces, media, archive, market];
 
   static WorkspaceTab forArea(NixActiveArea area, {HomeSubTab? homeSubTab}) {
     if (area == NixActiveArea.homePrivate) {
-      if (homeSubTab == HomeSubTab.dashboard) return home;
-      return chats;
+      return home;
     }
     return switch (area) {
       NixActiveArea.spaces => spaces,
@@ -59,9 +57,7 @@ enum WorkspaceTab {
   void open(NixState state) {
     switch (this) {
       case home:
-        state.openHomePrivateArea(resetToDashboard: true);
-      case chats:
-        state.openHomePrivateArea();
+        state.openHomePrivateArea(toggleDashboard: true);
       case spaces:
         state.openSpacesArea();
       case library:
@@ -99,6 +95,16 @@ class NixDesktopWorkspace extends StatelessWidget {
   KeyEventResult _handleGlobalKeyEvent(FocusNode node, KeyEvent event, BuildContext context) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
+    final primaryCtx = FocusManager.instance.primaryFocus?.context;
+    final isTypingInField = primaryCtx != null &&
+        (primaryCtx.widget is EditableText ||
+            primaryCtx.findAncestorWidgetOfExactType<EditableText>() != null);
+    if (isTypingInField &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+
     // Shift + ? ou / -> Ajuda estilo BTOP
     if (event.logicalKey == LogicalKeyboardKey.slash &&
         HardwareKeyboard.instance.isShiftPressed) {
@@ -110,44 +116,41 @@ class NixDesktopWorkspace extends StatelessWidget {
       return KeyEventResult.handled;
     }
 
-    // Atalhos 1-0 para Workspaces
+    // Atalhos 1-9 para Workspaces unificados
     if (event.logicalKey == LogicalKeyboardKey.digit1) {
       WorkspaceTab.home.open(state);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.digit2) {
-      WorkspaceTab.chats.open(state);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.digit3) {
       WorkspaceTab.spaces.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit4) {
+    if (event.logicalKey == LogicalKeyboardKey.digit3) {
       WorkspaceTab.library.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit5) {
+    if (event.logicalKey == LogicalKeyboardKey.digit4) {
       WorkspaceTab.media.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit6) {
+    if (event.logicalKey == LogicalKeyboardKey.digit5) {
       WorkspaceTab.downloads.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit7) {
+    if (event.logicalKey == LogicalKeyboardKey.digit6) {
       WorkspaceTab.archive.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit8) {
+    if (event.logicalKey == LogicalKeyboardKey.digit7) {
       WorkspaceTab.market.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit9) {
+    if (event.logicalKey == LogicalKeyboardKey.digit8) {
       WorkspaceTab.offGrid.open(state);
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.digit0) {
+    if (event.logicalKey == LogicalKeyboardKey.digit9 ||
+        event.logicalKey == LogicalKeyboardKey.digit0) {
       WorkspaceTab.settings.open(state);
       return KeyEventResult.handled;
     }
@@ -159,9 +162,14 @@ class NixDesktopWorkspace extends StatelessWidget {
   Widget build(BuildContext context) {
     final area = state.activeArea;
     final isSpace = area == NixActiveArea.spaces;
-    final hasSidebar = area == NixActiveArea.spaces ||
-        (area == NixActiveArea.homePrivate && state.homeSubTab != HomeSubTab.dashboard);
-    final activeWork = state.activeWorkDetail;
+    final hasSidebar = area == NixActiveArea.spaces || area == NixActiveArea.homePrivate;
+    final isWorkArea = area == NixActiveArea.mediaIndex || area == NixActiveArea.library;
+    final activeWork = isWorkArea ? state.activeWorkDetail : null;
+    final canShowInfo = showInfoPanel &&
+        (isSpace ||
+            (area == NixActiveArea.homePrivate &&
+                state.homeSubTab == HomeSubTab.directChat &&
+                state.selectedDm != null));
     final panel = activeWork != null
         ? SizedBox(
             width: 360,
@@ -171,7 +179,7 @@ class NixDesktopWorkspace extends StatelessWidget {
               onClose: state.closeWorkDetail,
             ),
           )
-        : showInfoPanel
+        : canShowInfo
             ? ConversationInfoPanel(
                 directMessage: isSpace ? null : state.selectedDm,
                 channel: isSpace ? state.currentChannel : null,
@@ -205,8 +213,8 @@ class NixDesktopWorkspace extends StatelessWidget {
                   Expanded(
                     child: LayoutBuilder(builder: (context, constraints) {
                       final width = constraints.maxWidth;
-                      final sidebarWidth = state.sidebarWidth
-                          .clamp(200.0, width * .30 < 200 ? 200.0 : width * .30);
+                      final maxSidebar = width * .42 < 220 ? 220.0 : width * .42;
+                      final sidebarWidth = state.sidebarWidth.clamp(190.0, maxSidebar);
                       final showSideBySide = panel != null && width >= 900;
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(8, 6, 10, 10),

@@ -489,7 +489,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return const NixOffGridView();
     }
     if (activeArea == NixActiveArea.settings) {
-      return const SettingsCenter(fullScreen: true);
+      return const SettingsCenter();
     }
 
     final stage = switch (channel.type) {

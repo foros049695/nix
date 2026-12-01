@@ -253,10 +253,10 @@ class _NixEmojiPickerState extends State<NixEmojiPicker> {
     widget.onSelected(emoji);
   }
 
-  Widget _tab(String key, IconData icon, String tooltip) {
+  Widget _tab(String key, IconData icon, String label) {
     final selected = _category == key && _search.text.isEmpty;
-    return Tooltip(
-      message: tooltip,
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
       child: InkWell(
         borderRadius: NixTokens.borderSm,
         onTap: () => setState(() {
@@ -264,19 +264,31 @@ class _NixEmojiPickerState extends State<NixEmojiPicker> {
           _category = key;
         }),
         child: Container(
-          width: 34,
-          height: 30,
-          margin: const EdgeInsets.only(right: 2),
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: selected ? NixColors.accentPrimary.withValues(alpha: .22) : Colors.transparent,
+            color: selected ? NixColors.accentPrimary.withValues(alpha: .22) : NixColors.surfaceElevated,
             borderRadius: NixTokens.borderSm,
-            border: Border(
-              bottom: BorderSide(
-                  color: selected ? NixColors.accentPrimary : Colors.transparent, width: 2),
+            border: Border.all(
+              color: selected ? NixColors.accentPrimary : NixColors.surfaceBorder,
             ),
           ),
-          child: Icon(icon,
-              size: 17, color: selected ? NixColors.accentPrimary : NixColors.textSecondary),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon,
+                  size: 13.5, color: selected ? NixColors.accentPrimary : NixColors.textSecondary),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? NixColors.textPrimary : NixColors.textSecondary,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -376,16 +388,18 @@ class _NixEmojiPickerState extends State<NixEmojiPicker> {
                   _tabsScroll.jumpTo(target);
                 }
               },
-              child: ListView(
+              child: SingleChildScrollView(
                 controller: _tabsScroll,
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                children: [
-                  _tab(_recentKey, Icons.history_rounded, 'Recentes'),
-                  _tab(_favKey, Icons.star_border_rounded, 'Favoritos'),
-                  for (final cat in nixAllEmojiCategories.keys)
-                    _tab(cat, _categoryIcons[cat] ?? Icons.emoji_emotions_outlined, cat),
-                ],
+                child: Row(
+                  children: [
+                    _tab(_recentKey, Icons.history_rounded, 'Recentes'),
+                    _tab(_favKey, Icons.star_border_rounded, 'Favoritos'),
+                    for (final cat in nixAllEmojiCategories.keys)
+                      _tab(cat, _categoryIcons[cat] ?? Icons.emoji_emotions_outlined, cat),
+                  ],
+                ),
               ),
             ),
           ),

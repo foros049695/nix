@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/models/direct_message.dart';
 import '../../core/theme.dart';
 import '../../core/theme/nix_colors.dart';
 import '../../core/theme/nix_tokens.dart';
@@ -30,10 +29,7 @@ class SpacesDock extends StatelessWidget {
         nixState.directMessages.fold<int>(0, (sum, d) => sum + d.unreadCount);
 
     final area = nixState.activeArea;
-    final isHome = area == NixActiveArea.homePrivate &&
-        nixState.homeSubTab == HomeSubTab.dashboard;
-    final isChats = area == NixActiveArea.homePrivate &&
-        nixState.homeSubTab != HomeSubTab.dashboard;
+    final isHome = area == NixActiveArea.homePrivate;
 
     return Material(
       color: Colors.transparent,
@@ -62,11 +58,11 @@ class SpacesDock extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: Text(
-                'WORKSPACES (1-0)',
+                'WORKSPACES (1-9)',
                 style: TextStyle(
                   color: NixColors.accentPrimary,
-                  fontFamily: 'monospace',
-                  fontSize: 10,
+                  fontFamily: 'NixMono',
+                  fontSize: 10.5,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
                 ),
@@ -74,7 +70,7 @@ class SpacesDock extends StatelessWidget {
             ),
           const SizedBox(height: 2),
 
-          // 3. Lista dos 10 Workspaces
+          // 3. Lista dos 9 Workspaces (Home unifica Dashboard + Conversas)
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -82,32 +78,21 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_home'),
+                  secondaryKey: const Key('dock_home_private_button'),
                   code: '01',
                   name: 'Home',
-                  icon: Icons.dashboard_outlined,
-                  activeIcon: Icons.dashboard_rounded,
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  unreadCount: totalUnreadDms + nixState.contactRequests.length,
                   isSelected: isHome,
                   isCompact: isCompact,
-                  onTap: () => nixState.openHomePrivateArea(resetToDashboard: true),
-                ),
-                _buildWorkspaceItem(
-                  context: context,
-                  key: const Key('workspace_tab_chats'),
-                  secondaryKey: const Key('dock_home_private_button'),
-                  code: '02',
-                  name: 'Chats',
-                  icon: Icons.chat_bubble_outline_rounded,
-                  activeIcon: Icons.chat_bubble_rounded,
-                  unreadCount: totalUnreadDms + nixState.contactRequests.length,
-                  isSelected: isChats,
-                  isCompact: isCompact,
-                  onTap: () => nixState.openHomePrivateArea(),
+                  onTap: () => nixState.openHomePrivateArea(toggleDashboard: true),
                 ),
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_spaces'),
                   secondaryKey: const Key('folder_tab_all'),
-                  code: '03',
+                  code: '02',
                   name: 'Groups',
                   icon: Icons.forum_outlined,
                   activeIcon: Icons.forum_rounded,
@@ -119,7 +104,7 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_library'),
-                  code: '04',
+                  code: '03',
                   name: 'Library',
                   icon: Icons.local_library_outlined,
                   activeIcon: Icons.local_library_rounded,
@@ -130,10 +115,10 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_media'),
-                  code: '05',
+                  code: '04',
                   name: 'Media',
-                  icon: Icons.queue_music_outlined,
-                  activeIcon: Icons.queue_music_rounded,
+                  icon: Icons.movie_outlined,
+                  activeIcon: Icons.movie_rounded,
                   isSelected: area == NixActiveArea.mediaIndex,
                   isCompact: isCompact,
                   onTap: () => nixState.openMediaIndexArea(),
@@ -141,7 +126,7 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_downloads'),
-                  code: '06',
+                  code: '05',
                   name: 'Downloads',
                   icon: Icons.downloading_outlined,
                   activeIcon: Icons.downloading_rounded,
@@ -152,7 +137,7 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_archive'),
-                  code: '07',
+                  code: '06',
                   name: 'Archive',
                   icon: Icons.shield_outlined,
                   activeIcon: Icons.shield_rounded,
@@ -163,8 +148,8 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_crypto'),
-                  secondaryKey: const Key('workspace_tab_market'),
-                  code: '08',
+                  secondaryKey: const Key('home_nav_monero'),
+                  code: '07',
                   name: 'Crypto',
                   icon: Icons.currency_exchange_rounded,
                   activeIcon: Icons.currency_exchange_rounded,
@@ -175,7 +160,7 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_offGrid'),
-                  code: '09',
+                  code: '08',
                   name: 'Off-grid',
                   icon: Icons.sensors_outlined,
                   activeIcon: Icons.sensors_rounded,
@@ -186,7 +171,7 @@ class SpacesDock extends StatelessWidget {
                 _buildWorkspaceItem(
                   context: context,
                   key: const Key('workspace_tab_settings'),
-                  code: '10',
+                  code: '09',
                   name: 'Settings',
                   icon: Icons.settings_outlined,
                   activeIcon: Icons.settings_rounded,

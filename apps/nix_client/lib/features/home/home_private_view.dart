@@ -172,6 +172,13 @@ class _HomePrivateViewState extends State<HomePrivateView> {
       ),
       child: Row(
         children: [
+          IconButton(
+            tooltip: 'Voltar ao Painel da Home',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.arrow_back_rounded, size: 18, color: NixColors.textSecondary),
+            onPressed: state.returnToHomeDashboard,
+          ),
+          const SizedBox(width: 4),
           Icon(icon, size: 18, color: NixColors.textPrimary),
           const SizedBox(width: 10),
           Expanded(
@@ -475,6 +482,16 @@ class _HomePrivateViewState extends State<HomePrivateView> {
             ),
             child: Row(
               children: [
+                IconButton(
+                  key: const Key('dm_back_to_dashboard_button'),
+                  tooltip: 'Voltar ao Painel da Home (mantém a conversa ativa)',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                  icon: Icon(Icons.dashboard_outlined, size: 17, color: NixColors.textSecondary),
+                  onPressed: state.returnToHomeDashboard,
+                ),
+                const SizedBox(width: 6),
                 Icon(
                   dm.isSavedMessages
                       ? Icons.bookmark_rounded

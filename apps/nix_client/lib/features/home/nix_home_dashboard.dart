@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/models/direct_message.dart';
 import '../../core/theme/nix_colors.dart';
 import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
 import '../navigation/command_palette.dart';
 import '../profile/nix_user_avatar.dart';
+import 'embedded_dashboard_pager.dart';
 
 /// Next Generation Sovereign Terminal Dashboard (Section 8: 01 Home).
 /// Replaces mandatory Pager 3D background with a keyboard-driven TUI-inspired overview.
@@ -30,17 +30,17 @@ class NixHomeDashboard extends StatelessWidget {
       child: Container(
         color: Colors.transparent,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Top Terminal ASCII Header
               _buildTerminalHeader(context, state),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // System Security & Transport Telemetry Badges
               _buildSecurityStatusRow(context, state, gate),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
               // Main Dashboard Content Grid
               if (isCompact) ...[
@@ -49,6 +49,8 @@ class NixHomeDashboard extends StatelessWidget {
                 _buildQuickActionGrid(context, state),
                 const SizedBox(height: 16),
                 _buildTerminalLogFeed(context, state),
+                const SizedBox(height: 16),
+                const EmbeddedDashboardPager(),
               ] else ...[
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -59,15 +61,22 @@ class NixHomeDashboard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _buildIdentitySummary(context, state),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           _buildQuickActionGrid(context, state),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 20),
+                    const SizedBox(width: 16),
                     Expanded(
-                      flex: 4,
-                      child: _buildTerminalLogFeed(context, state),
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildTerminalLogFeed(context, state),
+                          const SizedBox(height: 12),
+                          const EmbeddedDashboardPager(),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -458,7 +467,7 @@ class NixHomeDashboard extends StatelessWidget {
 
   Widget _buildQuickActionGrid(BuildContext context, NixState state) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: NixColors.surfaceDock.withValues(alpha: 0.65),
         borderRadius: NixTokens.sharpBorders ? BorderRadius.zero : BorderRadius.circular(NixTokens.radiusXs),
@@ -473,113 +482,110 @@ class NixHomeDashboard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'WORKSPACES // NAVEGAÇÃO RÁPIDA (1-0)',
+                'WORKSPACES // NAVEGAÇÃO RÁPIDA (1-9)',
                 style: TextStyle(
                   color: NixColors.accentPrimary,
                   fontSize: 11,
-                  fontFamily: 'monospace',
+                  fontFamily: 'NixMono',
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.0,
                 ),
               ),
               Text(
-                '1-0 QUICK NAV',
+                '1-9 QUICK NAV',
                 style: TextStyle(
                   color: NixColors.textMuted,
                   fontSize: 10,
-                  fontFamily: 'monospace',
+                  fontFamily: 'NixMono',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 3.2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 7,
+            childAspectRatio: 4.3,
             children: [
               _buildWorkspaceTile(
                 numKey: '01',
-                label: 'Home',
-                sub: 'System Dashboard & Journal',
-                icon: Icons.dashboard_outlined,
+                label: 'Saved & Chats',
+                sub: 'Mensagens Salvas & E2EE',
+                icon: Icons.bookmark_outline_rounded,
                 onTap: () {
-                  state.openHomePrivateArea();
-                  state.selectHomeSubTab(HomeSubTab.dashboard);
+                  if (state.selectedDm != null) {
+                    state.selectDirectMessage(state.selectedDm!);
+                  } else {
+                    state.openSavedMessages();
+                  }
                 },
               ),
               _buildWorkspaceTile(
                 numKey: '02',
-                label: 'Chats',
-                sub: 'E2EE Direct Messages',
-                icon: Icons.chat_bubble_outline_rounded,
-                onTap: () {
-                  state.openHomePrivateArea();
-                  state.selectHomeSubTab(HomeSubTab.directChat);
-                },
+                label: 'Groups',
+                sub: 'Espaços, Canais & Fóruns',
+                icon: Icons.forum_outlined,
+                onTap: () => state.openSpacesArea(),
               ),
               _buildWorkspaceTile(
                 numKey: '03',
-                label: 'Groups',
-                sub: 'Private Spaces & Channels',
-                icon: Icons.forum_outlined,
-                onTap: () {
-                  state.openSpacesArea();
-                  state.selectFolder('all');
-                  if (state.spaces.isNotEmpty) state.selectSpace(state.currentSpace);
-                },
-              ),
-              _buildWorkspaceTile(
-                numKey: '04',
                 label: 'Library',
-                sub: 'Books, Manga & ComicInfo',
+                sub: 'Livros, Mangás & Kavita',
                 icon: Icons.menu_book_outlined,
                 onTap: () => state.openLibraryArea(),
               ),
               _buildWorkspaceTile(
-                numKey: '05',
+                numKey: '04',
                 label: 'Media',
-                sub: 'Streaming & MPD Player',
+                sub: 'Catálogo Local & Acervo',
                 icon: Icons.movie_outlined,
                 onTap: () => state.openMediaIndexArea(),
               ),
               _buildWorkspaceTile(
-                numKey: '06',
+                numKey: '05',
                 label: 'Downloads',
-                sub: 'aria2c, yt-dlp, Torrent',
+                sub: 'Torlink, yt-dlp, spotDL',
                 icon: Icons.downloading_outlined,
                 onTap: () => state.openDownloadsArea(),
               ),
               _buildWorkspaceTile(
-                numKey: '07',
+                numKey: '06',
                 label: 'Archive',
-                sub: 'Encrypted Personal Vault',
+                sub: 'Cofre Pessoal Cifrado',
                 icon: Icons.auto_stories_outlined,
                 onTap: () => state.openArchiveArea(),
               ),
               _buildWorkspaceTile(
-                numKey: '08',
+                numKey: '07',
                 label: 'Crypto',
                 sub: 'Monero P2P Marketplace',
                 icon: Icons.currency_exchange_rounded,
                 onTap: () => state.openMoneroP2pArea(),
               ),
               _buildWorkspaceTile(
-                numKey: '09',
+                numKey: '08',
                 label: 'Off-Grid',
                 sub: 'BLE & LoRa Mesh Radio',
                 icon: Icons.wifi_tethering_rounded,
                 onTap: () => state.openOffGridArea(),
               ),
               _buildWorkspaceTile(
-                numKey: '10',
+                numKey: '09',
                 label: 'Settings',
-                sub: 'Themes, Keys & Config',
+                sub: 'Temas, Chaves & Config',
                 icon: Icons.settings_outlined,
                 onTap: () => state.openSettingsArea(),
+              ),
+              _buildWorkspaceTile(
+                key: const Key('home_nav_github'),
+                numKey: 'GH',
+                label: 'Starwire GitHub',
+                sub: 'Repositórios Soberanos',
+                icon: Icons.code_rounded,
+                onTap: () => state.openGithubDiscoveryArea(),
               ),
             ],
           ),
@@ -589,6 +595,7 @@ class NixHomeDashboard extends StatelessWidget {
   }
 
   Widget _buildWorkspaceTile({
+    Key? key,
     required String numKey,
     required String label,
     required String sub,
@@ -596,6 +603,7 @@ class NixHomeDashboard extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return MouseRegion(
+      key: key,
       cursor: SystemMouseCursors.click,
       child: InkWell(
         onTap: onTap,

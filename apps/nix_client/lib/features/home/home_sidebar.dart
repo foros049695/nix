@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -7,10 +8,10 @@ import '../../core/models/direct_message.dart';
 import '../../core/models/member.dart';
 import '../../core/theme.dart';
 import '../../core/theme/nix_colors.dart';
+import '../../core/theme/nix_emoji_text.dart';
 import '../../core/theme/nix_tokens.dart';
 import '../../state/nix_state.dart';
 import '../navigation/interface_wallpaper_layer.dart';
-import '../offline/share_app_offline_dialog.dart';
 import '../profile/nix_user_avatar.dart';
 
 /// Área 2 — Lista de Conversas Compacta (Mensagens Salvas, Privadas, Fixadas, Pesquisa e Módulos Externos).
@@ -62,42 +63,84 @@ class HomeSidebar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _filterChip(context, nixState, ConversationFilter.all, 'Todos'),
-                      const SizedBox(width: 4),
-                      _filterChip(context, nixState, ConversationFilter.privateChats, 'Privado'),
-                      const SizedBox(width: 4),
-                      _filterChip(context, nixState, ConversationFilter.groups, 'Grupos'),
-                      const SizedBox(width: 4),
-                      _filterChip(context, nixState, ConversationFilter.channels, 'Canais'),
-                      const SizedBox(width: 4),
-                      _filterChip(context, nixState, ConversationFilter.unread, 'Não lidas'),
-                      const SizedBox(width: 4),
-                      _filterChip(context, nixState, ConversationFilter.pinned, 'Fixadas'),
-                    ],
+                ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: const {
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.mouse,
+                      PointerDeviceKind.trackpad,
+                      PointerDeviceKind.stylus,
+                    },
                   ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _filterChip(context, nixState, ConversationFilter.all, 'Todos'),
+                        const SizedBox(width: 4),
+                        _filterChip(context, nixState, ConversationFilter.privateChats, 'Privado'),
+                        const SizedBox(width: 4),
+                        _filterChip(context, nixState, ConversationFilter.unread, 'Não lidas'),
+                        const SizedBox(width: 4),
+                        _filterChip(context, nixState, ConversationFilter.pinned, 'Fixadas'),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _subTabPill(
+                        context,
+                        key: const Key('return_to_dashboard_button'),
+                        icon: Icons.dashboard_outlined,
+                        label: 'Painel',
+                        selected: activeTab == HomeSubTab.dashboard,
+                        onTap: nixState.returnToHomeDashboard,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _subTabPill(
+                        context,
+                        icon: Icons.people_outline_rounded,
+                        label: 'Amigos',
+                        selected: activeTab == HomeSubTab.friends,
+                        onTap: () => nixState.selectHomeSubTab(HomeSubTab.friends),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _subTabPill(
+                        context,
+                        icon: Icons.mark_email_unread_outlined,
+                        label: 'Solicitações',
+                        badgeCount: nixState.contactRequests.length,
+                        selected: activeTab == HomeSubTab.requests,
+                        onTap: () => nixState.selectHomeSubTab(HomeSubTab.requests),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
 
-          // Navegação principal + Lista de conversas (com Mensagens Salvas no topo)
+          // Lista dedicada de Conversas da Home (sem duplicidade de workspaces)
           Expanded(
             child: ListView(
               key: const Key('home_sidebar_navigation'),
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               children: [
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          'CONVERSAS & MENSAGENS SALVAS',
+                          'CONVERSAS PRIVADAS',
                           style: NixTokens.labelUppercase(),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -118,112 +161,21 @@ class HomeSidebar extends StatelessWidget {
 
                 for (final dm in filteredDms.where((dm) => dm.isSavedMessages))
                   _DirectChatItemTile(
+                    key: const Key('home_tile_saved_messages'),
                     dm: dm,
                     isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
                         activeTab == HomeSubTab.directChat && selectedDm?.id == dm.id,
                     onTap: () => nixState.selectDirectMessage(dm),
                   ),
-                _navTile(
-                  context,
-                  icon: Icons.dashboard_outlined,
-                  label: 'Dashboard TUI',
-                  isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
-                      activeTab == HomeSubTab.dashboard,
-                  onTap: () => nixState.selectHomeSubTab(HomeSubTab.dashboard),
-                ),
-                _navTile(
-                  context,
-                  icon: Icons.badge_outlined,
-                  label: 'Pager 3D (Card ID)',
-                  isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
-                      activeTab == HomeSubTab.cardId,
-                  onTap: () => nixState.selectHomeSubTab(HomeSubTab.cardId),
-                ),
-                _navTile(
-                  context,
-                  icon: Icons.people_outline_rounded,
-                  label: 'Amigos',
-                  isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
-                      activeTab == HomeSubTab.friends,
-                  onTap: () => nixState.selectHomeSubTab(HomeSubTab.friends),
-                ),
-                _navTile(
-                  context,
-                  icon: Icons.mark_email_unread_outlined,
-                  label: 'Solicitações',
-                  badgeCount: nixState.contactRequests.length,
-                  isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
-                      activeTab == HomeSubTab.requests,
-                  onTap: () => nixState.selectHomeSubTab(HomeSubTab.requests),
-                ),
-                _navTile(
-                  context,
-                  key: const Key('home_nav_monero'),
-                  icon: Icons.currency_exchange_rounded,
-                  label: 'Mercado Cripto',
-                  isSelected: nixState.activeArea == NixActiveArea.moneroP2p,
-                  onTap: () => nixState.openMoneroP2pArea(),
-                ),
-                _navTile(
-                  context,
-                  key: const Key('home_nav_github'),
-                  icon: Icons.code_rounded,
-                  label: 'GitHub Discovery',
-                  isSelected: nixState.activeArea == NixActiveArea.github,
-                  onTap: () => nixState.openGithubDiscoveryArea(),
-                ),
-                _navTile(
-                  context,
-                  key: const Key('home_nav_media_index'),
-                  icon: Icons.local_library_rounded,
-                  label: 'Nix Media Index',
-                  isSelected: nixState.activeArea == NixActiveArea.mediaIndex,
-                  onTap: () => nixState.openMediaIndexArea(),
-                ),
-                _navTile(
-                  context,
-                  key: const Key('home_nav_downloads'),
-                  icon: Icons.downloading_rounded,
-                  label: 'Downloads & Torrents',
-                  isSelected: nixState.activeArea == NixActiveArea.downloads,
-                  onTap: () => nixState.openDownloadsArea(),
-                ),
-                _navTile(
-                  context,
-                  key: const Key('home_nav_archive'),
-                  icon: Icons.auto_stories_rounded,
-                  label: 'Nix Archive',
-                  isSelected: nixState.activeArea == NixActiveArea.archive,
-                  onTap: () => nixState.openArchiveArea(),
-                ),
-                _navTile(
-                  context,
-                  icon: Icons.bolt_outlined,
-                  label: 'Atualizações',
-                  isSelected: nixState.activeArea == NixActiveArea.homePrivate &&
-                      activeTab == HomeSubTab.updates,
-                  onTap: () => nixState.selectHomeSubTab(HomeSubTab.updates),
-                ),
-                _navTile(
-                  context,
-                  key: const Key('home_nav_share_offline'),
-                  icon: Icons.wifi_tethering_rounded,
-                  label: 'Compartilhar Offline',
-                  isSelected: false,
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => const ShareAppOfflineDialog(),
-                    );
-                  },
-                ),
 
-                if (filteredDms.isEmpty)
+                if (filteredDms.where((dm) => !dm.isSavedMessages).isEmpty)
                   Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
                     child: Text(
-                      'Nenhuma conversa corresponde ao filtro atual.',
-                      style: TextStyle(color: NixColors.textMuted, fontSize: 11.5),
+                      nixState.conversationSearchQuery.trim().isNotEmpty
+                          ? 'Nenhuma conversa corresponde à busca.'
+                          : 'Nenhum contato direto ativo. Clique no ícone + acima para adicionar um contato soberano.',
+                      style: TextStyle(color: NixColors.textMuted, fontSize: 12),
                     ),
                   )
                 else
@@ -278,64 +230,60 @@ class HomeSidebar extends StatelessWidget {
     );
   }
 
-  Widget _navTile(
+  Widget _subTabPill(
     BuildContext context, {
     Key? key,
     required IconData icon,
     required String label,
-    required bool isSelected,
+    required bool selected,
     int badgeCount = 0,
     required VoidCallback onTap,
   }) {
     final accent = context.accentColor;
-    final accentText = context.accentTextColor;
-    return Container(
+    return InkWell(
       key: key,
-      margin: const EdgeInsets.only(bottom: 2),
-      decoration: BoxDecoration(
-        color: isSelected ? accent.withValues(alpha: 0.16) : Colors.transparent,
-        borderRadius: NixTokens.borderSm,
-        border: isSelected
-            ? Border.all(color: accent.withValues(alpha: 0.5), width: 1.0)
-            : null,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          dense: true,
-          visualDensity: const VisualDensity(vertical: -3),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-          onTap: onTap,
-          leading: Icon(
-            icon,
-            size: 17,
-            color: isSelected ? accentText : NixColors.iconSecondary,
-          ),
-          title: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? NixColors.textPrimary : NixColors.textSecondary,
-              fontSize: 12.5,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+      onTap: onTap,
+      borderRadius: NixTokens.borderSm,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? accent.withValues(alpha: 0.18) : NixColors.surfaceCard,
+          borderRadius: NixTokens.borderSm,
+          border: Border.all(color: selected ? accent : NixColors.surfaceBorder),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 13, color: selected ? context.accentTextColor : NixColors.textSecondary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected ? NixColors.textPrimary : NixColors.textSecondary,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
-          ),
-          trailing: badgeCount > 0
-              ? Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(10),
+            if (badgeCount > 0) ...[
+              const SizedBox(width: 3),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  '$badgeCount',
+                  style: TextStyle(
+                    color: context.onAccentColor,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
                   ),
-                  child: Text(
-                    '$badgeCount',
-                    style: TextStyle(
-                      color: context.onAccentColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                )
-              : null,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -591,6 +539,7 @@ class _DirectChatItemTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _DirectChatItemTile({
+    super.key,
     required this.dm,
     required this.isSelected,
     required this.onTap,
@@ -709,13 +658,14 @@ class _DirectChatItemTile extends StatelessWidget {
             title: Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: EmojiText(
                     dm.peerName,
                     style: TextStyle(
                       color: NixColors.textPrimary,
                       fontSize: 13,
                       fontWeight: isSelected || dm.isSavedMessages ? FontWeight.w700 : FontWeight.w600,
                     ),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -727,18 +677,18 @@ class _DirectChatItemTile extends StatelessWidget {
                 if (timeStr.isNotEmpty)
                   Text(
                     timeStr,
-                    style: TextStyle(color: NixColors.textMuted, fontSize: 10),
+                    style: TextStyle(color: NixColors.textMuted, fontSize: 10.5),
                   ),
               ],
             ),
             subtitle: Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: EmojiText(
                     dm.lastMessagePreview,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: NixColors.textSecondary, fontSize: 11),
+                    style: TextStyle(color: NixColors.textSecondary, fontSize: 11.5),
                   ),
                 ),
                 if (dm.isPinned && dm.unreadCount == 0)
