@@ -1,10 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/media/kavita_komga_client.dart';
 import '../../core/models/cultural_item.dart';
 import '../../core/models/cultural_tracking.dart';
+import '../../core/security/local_image_helper.dart';
+import '../../core/security/platform_runtime.dart';
 import '../../core/theme/nix_colors.dart';
 import '../../state/nix_state.dart';
+import '../library/kavita_komga_sheet.dart';
 import 'cultural_cover_art.dart';
 
 /// Gerenciador de Livros, Mangás e Quadrinhos inspirado no BookManager, Kavita e Komga.
@@ -328,28 +333,71 @@ class _BookMangaManagerSheetState extends State<BookMangaManagerSheet> {
                                     ),
                                   ),
 
-                                  // Selo Kavita / Komga Ready
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(5),
-                                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+                                  // Botão interativo Kavita / Komga (estado real de conexão)
+                                  InkWell(
+                                    onTap: () => KavitaKomgaIntegrationSheet.show(
+                                      context,
+                                      relatedItem: _current,
                                     ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.check_circle_outline_rounded, size: 11, color: Color(0xFF34D399)),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Kavita / Komga Ready',
-                                          style: TextStyle(
-                                            color: Color(0xFF34D399),
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.dns_outlined, size: 11, color: Color(0xFF34D399)),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            KavitaKomgaManager.instance
+                                                        .statusFor(BookServerKind.kavita) ==
+                                                    BookServerConnectionStatus.connected
+                                                ? 'Kavita: Conectado'
+                                                : (KavitaKomgaManager.instance
+                                                            .statusFor(BookServerKind.komga) ==
+                                                        BookServerConnectionStatus.connected
+                                                    ? 'Komga: Conectado'
+                                                    : 'Configurar Kavita / Komga'),
+                                            style: const TextStyle(
+                                              color: Color(0xFF34D399),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  // Botão alterar capa manual
+                                  InkWell(
+                                    onTap: () => _replaceCoverManually(state),
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF7C3AED).withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFFA78BFA).withValues(alpha: 0.4)),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.image_outlined, size: 11, color: Color(0xFFDDD6FE)),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Alterar Capa',
+                                            style: TextStyle(
+                                              color: Color(0xFFDDD6FE),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -634,10 +682,14 @@ class _BookMangaManagerSheetState extends State<BookMangaManagerSheet> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: FilledButton.icon(
+                                  key: const Key('open_kavita_komga_sheet_btn'),
                                   style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED)),
-                                  onPressed: () => _prepareKavitaKomgaStructure(context, state),
-                                  icon: const Icon(Icons.folder_special_outlined, size: 15),
-                                  label: const Text('Preparar Komga/Kavita', style: TextStyle(fontSize: 11)),
+                                  onPressed: () => KavitaKomgaIntegrationSheet.show(
+                                    context,
+                                    relatedItem: _current,
+                                  ),
+                                  icon: const Icon(Icons.dns_rounded, size: 15),
+                                  label: const Text('Conectar Komga/Kavita', style: TextStyle(fontSize: 11)),
                                 ),
                               ),
                             ],
@@ -849,18 +901,25 @@ class _BookMangaManagerSheetState extends State<BookMangaManagerSheet> {
     );
   }
 
-  void _prepareKavitaKomgaStructure(BuildContext context, NixState state) {
-    setState(() {
-      _comicInfo['kavitaPrepared'] = true;
-      _comicInfo['komgaPrepared'] = true;
-    });
-    _persistChanges(state);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Metadados preparados para bibliotecas Kavita & Komga (${_current.title})!'),
-        duration: const Duration(seconds: 3),
-      ),
-    );
+  Future<void> _replaceCoverManually(NixState state) async {
+    try {
+      final picked = await LocalImageHelper.filePickerAdapter.pickImage(
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (picked == null || picked.isEmpty || !mounted) return;
+      final src = File(picked);
+      if (!src.existsSync()) return;
+      final ext = picked.contains('.')
+          ? '.${picked.split('.').last.toLowerCase()}'
+          : '.jpg';
+      final safeId = _current.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final dir = Directory(NixPlatformPaths.coversDirectory);
+      await dir.create(recursive: true);
+      final dest = '${dir.path}${Platform.pathSeparator}${safeId}_manual$ext';
+      await src.copy(dest);
+      if (!mounted) return;
+      setState(() => _current = _current.copyWith(localImagePath: dest));
+      _persistChanges(state);
+    } catch (_) {}
   }
 }
