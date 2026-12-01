@@ -24,16 +24,18 @@ class NixHomeDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<NixState>();
     final gate = state.securityGate;
-    final isCompact = MediaQuery.sizeOf(context).width < 760;
 
     return FocusTraversalGroup(
-      child: Container(
-        color: Colors.transparent,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 680;
+          return Container(
+            color: Colors.transparent,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
               // Top Terminal ASCII Header
               _buildTerminalHeader(context, state),
               const SizedBox(height: 10),
@@ -84,6 +86,8 @@ class NixHomeDashboard extends StatelessWidget {
             ],
           ),
         ),
+          );
+        },
       ),
     );
   }
@@ -355,6 +359,8 @@ class NixHomeDashboard extends StatelessWidget {
                   children: [
                     Text(
                       profile.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: NixColors.textPrimary,
                         fontSize: 16,

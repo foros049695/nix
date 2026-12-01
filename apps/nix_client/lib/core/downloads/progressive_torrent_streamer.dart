@@ -332,10 +332,14 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
         _isTempCacheDir = true;
       }
 
-      // Aloca porta loopback efêmera e segredo aleatório 256-bit
+      // Aloca portas efêmeras (RPC e BitTorrent) para nunca colidir com outros clientes
       final sock = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       _rpcPort = sock.port;
       await sock.close();
+
+      final btSock = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      final btPort = btSock.port;
+      await btSock.close();
 
       final rng = Random.secure();
       _rpcSecret = List.generate(
@@ -344,10 +348,15 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
       ).join();
 
       final args = <String>[
+        '--no-conf=true',
         '--enable-rpc=true',
         '--rpc-listen-all=false',
         '--rpc-listen-port=$_rpcPort',
         '--rpc-secret=$_rpcSecret',
+        '--listen-port=$btPort',
+        '--dht-listen-port=$btPort',
+        '--disable-ipv6=true',
+        '--async-dns=false',
         '--dir=$_sessionDir',
         '--all-proxy=', // NUNCA usa proxy Tor
         '--enable-dht=true',
@@ -363,8 +372,24 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
         '--quiet=true',
       ];
 
+      final home = Platform.environment['HOME'] ?? '';
+      final env = Map<String, String>.from(Platform.environment);
+      if (home.isNotEmpty) {
+        env['LD_LIBRARY_PATH'] = [
+          '$home/.local/lib',
+          if ((env['LD_LIBRARY_PATH'] ?? '').isNotEmpty) env['LD_LIBRARY_PATH']!,
+        ].join(':');
+      }
+
       _log('Iniciando motor BitTorrent isolado em 127.0.0.1:$_rpcPort (sem Tor)...');
-      _engineProcess = await Process.start(support.binaryPath!, args);
+      final spawned = await Process.start(
+        support.binaryPath!,
+        args,
+        environment: env,
+      );
+      spawned.stdout.drain<void>().catchError((_) {});
+      spawned.stderr.drain<void>().catchError((_) {});
+      _engineProcess = spawned;
 
       // Aguarda RPC ficar pronto
       bool rpcReady = false;
@@ -692,15 +717,17 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
       final req = await client.postUrl(
         Uri.parse('http://127.0.0.1:$_rpcPort/jsonrpc'),
       );
-      req.headers.contentType = ContentType.json;
-      req.write(
+      final payloadBytes = utf8.encode(
         jsonEncode({
           'jsonrpc': '2.0',
-          'id': 'nix_bt',
+          'id': 'nix_bt_${DateTime.now().microsecondsSinceEpoch}',
           'method': method,
           'params': params,
         }),
       );
+      req.headers.contentType = ContentType.json;
+      req.contentLength = payloadBytes.length;
+      req.add(payloadBytes);
       final res = await req.close().timeout(const Duration(seconds: 3));
       final body = await res.transform(utf8.decoder).join();
       final decoded = jsonDecode(body) as Map<String, dynamic>;
