@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/downloads/aria2_download_controller.dart';
+import '../../core/downloads/media_cli_download_manager.dart';
 import '../../core/downloads/models/download_task.dart';
 import '../../core/downloads/safe_file_launcher.dart';
+import '../../core/media/catalog_cultural_item.dart';
+import '../../core/media/catalog_database.dart';
 import '../../core/torrent_index/adapters/indexer_sources_manager.dart';
 import '../../core/torrent_index/api/nix_online_search_api.dart';
 import '../../core/torrent_index/api/torrent_online_client.dart';
@@ -16,7 +19,12 @@ import '../../core/torrent_index/models/torrent_search_query.dart';
 import '../../core/models/cultural_item.dart';
 import '../../core/network/transport_profile.dart';
 import '../network/transport_profile_dialog.dart';
+import '../profile/cultural_cover_art.dart';
+import 'media_cli_dialogs.dart';
 import 'network_downloads_diagnostics_dialog.dart';
+import 'progressive_stream_dialog.dart';
+import 'torlink_moviebox_sheet.dart';
+import 'torlink_work_grouper.dart';
 import '../../state/nix_state.dart';
 
 /// Central unificada do Nix Downloads & Torrent Index.
@@ -42,15 +50,22 @@ class TorrentDownloadsStage extends StatefulWidget {
 class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
   int _currentTab = 0; // 0: Buscador, 1: Downloads, 2: Fontes
 
-  // Estado do Buscador de Torrents
+  // Estado do Buscador de Torrents (Torlink)
   final TextEditingController _searchController = TextEditingController();
   TorrentSearchMode _searchMode = TorrentSearchMode.online;
   TorrentSortOrder _sortOrder = TorrentSortOrder.seedersDesc;
   int _minSeeds = 0;
   final Set<TorrentCategory> _selectedCategories = {};
+  final Set<String> _selectedSources = {};
+  String? _selectedResolution; // '2160p', '1080p', '720p', '480p'
+  String? _selectedLanguage; // 'Português (PT-BR)', 'Dual Áudio', 'Multi-Áudio', 'Inglês', 'Japonês', 'Espanhol'
+  String? _selectedSizeBucket; // 'sub1g', '1to5g', '5to20g', 'over20g'
+  bool _onlyWithMagnetOrLink = false;
+  bool _groupByWork = true; // Experiência MovieBoxTUI por padrão quando há resultados
   bool _isFilterDrawerOpen = false;
   bool _isSearching = false;
   TorrentSearchResult? _searchResult;
+  List<CatalogWork> _localCatalogMatches = const [];
   String? _searchErrorMessage;
 
   // Serviços
@@ -102,6 +117,11 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     _downloadController!.removeListener(_onTasksChanged);
     _downloadController!.addListener(_onTasksChanged);
 
+    MediaCliDownloadManager.instance.setDestinationDir(_downloadController!.downloadDir);
+    MediaCliDownloadManager.instance.onImportAudioTracks = nixState.addTracksToAudioLibrary;
+    MediaCliDownloadManager.instance.removeListener(_onCliJobsChanged);
+    MediaCliDownloadManager.instance.addListener(_onCliJobsChanged);
+
     _totalLocalRecords = await _db!.getRecordCount();
     _lastSyncDate = await _db!.getLastSyncDate();
 
@@ -126,10 +146,15 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     }
   }
 
+  void _onCliJobsChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
     _downloadController?.removeListener(_onTasksChanged);
+    MediaCliDownloadManager.instance.removeListener(_onCliJobsChanged);
     // O downloadController roda em segundo plano vinculado ao NixState; não o encerra ao mudar de aba.
     if (widget.database == null) {
       _db?.close();
@@ -268,20 +293,72 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     );
   }
 
+  (int?, int?) _resolveSizeBounds() {
+    const gb = 1024 * 1024 * 1024;
+    return switch (_selectedSizeBucket) {
+      'sub1g' => (null, 1 * gb),
+      '1to5g' => (1 * gb, 5 * gb),
+      '5to20g' => (5 * gb, 20 * gb),
+      'over20g' => (20 * gb, null),
+      _ => (null, null),
+    };
+  }
+
+  List<TorrentIndexRecord> _applyPostFilters(List<TorrentIndexRecord> raw) {
+    final (minBytes, maxBytes) = _resolveSizeBounds();
+    return raw.where((rec) {
+      if (_selectedSources.isNotEmpty) {
+        final srcMatch = _selectedSources.contains(rec.sourceId) ||
+            rec.provenances.any((p) => _selectedSources.contains(p.sourceId));
+        if (!srcMatch) return false;
+      }
+      if (_minSeeds > 0 && (rec.seeders ?? 0) < _minSeeds) {
+        return false;
+      }
+      if (minBytes != null && (rec.sizeBytes == null || rec.sizeBytes! < minBytes)) {
+        return false;
+      }
+      if (maxBytes != null && (rec.sizeBytes == null || rec.sizeBytes! > maxBytes)) {
+        return false;
+      }
+      if (_onlyWithMagnetOrLink) {
+        final hasLink = (rec.magnetUri != null && rec.magnetUri!.trim().isNotEmpty) ||
+            (rec.torrentFileUrl != null && rec.torrentFileUrl!.trim().isNotEmpty);
+        if (!hasLink) return false;
+      }
+      if (_selectedResolution != null || _selectedLanguage != null) {
+        final parsed = TorlinkWorkGrouper.parseRelease(rec);
+        if (_selectedResolution != null && parsed.resolution != _selectedResolution) {
+          return false;
+        }
+        if (_selectedLanguage != null &&
+            !parsed.audioLanguages.contains(_selectedLanguage)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
   Future<void> _executeSearch({int page = 1}) async {
     if (_db == null) return;
+    final nixState = context.read<NixState>();
     setState(() {
       _isSearching = true;
       _searchErrorMessage = null;
     });
 
+    final (minBytes, maxBytes) = _resolveSizeBounds();
     final query = TorrentSearchQuery(
       query: _searchController.text.trim(),
       categories: _selectedCategories,
+      sources: _selectedSources,
       mode: _searchMode,
       sort: _sortOrder,
       page: page,
-      pageSize: 20,
+      pageSize: 30,
+      minSizeBytes: minBytes,
+      maxSizeBytes: maxBytes,
       minSeeders: _minSeeds > 0 ? _minSeeds : null,
     );
 
@@ -289,14 +366,8 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
       TorrentSearchResult result;
       switch (_searchMode) {
         case TorrentSearchMode.local:
+          // Modo Local é estritamente offline (zero chamadas externas silenciosas)
           result = await _db!.search(query);
-          if (result.records.isEmpty && query.query.isNotEmpty && _onlineClient != null) {
-            result = await _onlineClient!.searchOnline(
-              query,
-              userConsent: true,
-              isTorReady: true,
-            );
-          }
           break;
         case TorrentSearchMode.online:
           result = await _onlineClient!.searchOnline(
@@ -314,9 +385,48 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
           break;
       }
 
+      final filteredRecords = _applyPostFilters(result.records);
+      final adjustedResult = TorrentSearchResult(
+        query: result.query,
+        records: filteredRecords,
+        totalCount: (_selectedResolution != null ||
+                _selectedLanguage != null ||
+                _onlyWithMagnetOrLink)
+            ? filteredRecords.length
+            : result.totalCount,
+        page: result.page,
+        pageSize: result.pageSize,
+        mode: result.mode,
+        isCached: result.isCached,
+        observedSources: result.observedSources,
+        warnings: result.warnings,
+        executedAt: result.executedAt,
+      );
+
+      // Enriquecimento estritamente offline a partir do Catálogo Cultural local
+      List<CatalogWork> catalogMatches = const [];
+      if (query.query.trim().isNotEmpty && !Platform.environment.containsKey('FLUTTER_TEST')) {
+        try {
+          await nixState.ensureCatalogDatabaseOpened();
+          catalogMatches = await nixState.catalogDatabase?.searchWorks(
+                query: query.query.trim(),
+                limit: 25,
+              ) ??
+              const [];
+        } catch (_) {}
+      } else if (nixState.catalogDatabase != null && query.query.trim().isNotEmpty) {
+        try {
+          catalogMatches = await nixState.catalogDatabase!.searchWorks(
+            query: query.query.trim(),
+            limit: 25,
+          );
+        } catch (_) {}
+      }
+
       if (mounted) {
         setState(() {
-          _searchResult = result;
+          _searchResult = adjustedResult;
+          _localCatalogMatches = catalogMatches;
           _isSearching = false;
         });
       }
@@ -503,6 +613,10 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
   }
 
   Widget _buildStageTabs() {
+    final activeDownloads = _downloadTasks
+            .where((t) => t.status == DownloadStatus.downloading)
+            .length +
+        MediaCliDownloadManager.instance.activeJobsCount;
     return Container(
       color: const Color(0xFF11111B).withOpacity(0.7),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -516,7 +630,7 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
               1,
               Icons.downloading_rounded,
               'Nix Downloads (aria2)',
-              badgeCount: _downloadTasks.where((t) => t.status == DownloadStatus.downloading).length,
+              badgeCount: activeDownloads,
             ),
             const SizedBox(width: 8),
             _tabChip(2, Icons.hub_outlined, 'Fontes & Conectores'),
@@ -573,18 +687,34 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     );
   }
 
+  int get _activeFilterCount {
+    var count = _selectedCategories.length + _selectedSources.length;
+    if (_selectedResolution != null) count++;
+    if (_selectedLanguage != null) count++;
+    if (_selectedSizeBucket != null) count++;
+    if (_minSeeds > 0) count++;
+    if (_onlyWithMagnetOrLink) count++;
+    return count;
+  }
+
   // -------------------------------------------------------------
-  // ABA 1: Buscador de Torrents
+  // ABA 1: Buscador de Torrents (Torlink — Experiência MovieBoxTUI)
   // -------------------------------------------------------------
   Widget _buildTorrentSearchTab() {
+    final enabledSources = (_sourcesManager?.listSources() ?? const [])
+        .where((s) => s.isEnabled)
+        .toList();
+    final filterCount = _activeFilterCount;
+
     return Column(
       children: [
         // Barra de busca estilo prompt de terminal
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Linha dos chips de seleção do Modo de Pesquisa
+              // Linha dos chips de seleção do Modo de Pesquisa + Exibição MovieBox
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -593,13 +723,13 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                       _modeChip(mode),
                       const SizedBox(width: 6),
                     ],
-                    const SizedBox(width: 12),
-                    // Botão de Filtros
+                    const SizedBox(width: 6),
+                    // Botão de Filtros sempre visível mesmo em resoluções compactas (800×600 / 1024×768)
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFC4B5FD),
                         side: BorderSide(
-                          color: _selectedCategories.isNotEmpty ? const Color(0xFF8B5CF6) : const Color(0xFF475569),
+                          color: filterCount > 0 ? const Color(0xFF8B5CF6) : const Color(0xFF475569),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       ),
@@ -609,12 +739,39 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                         size: 15,
                       ),
                       label: Text(
-                        _selectedCategories.isEmpty ? 'Filtros' : 'Filtros (${_selectedCategories.length})',
+                        filterCount == 0 ? 'Filtros' : 'Filtros ($filterCount)',
                         style: const TextStyle(fontSize: 11.5),
                       ),
                     ),
+                    const SizedBox(width: 6),
+                    // Alternância MovieBox (Por Obra) vs Lista Bruta de Releases
+                    ChoiceChip(
+                      key: const Key('torlink_view_grouped_chip'),
+                      label: const Text('Obras (MovieBox)', style: TextStyle(fontSize: 11)),
+                      selected: _groupByWork,
+                      selectedColor: const Color(0xFF0891B2),
+                      backgroundColor: const Color(0xFF1E1E2E),
+                      labelStyle: TextStyle(
+                        color: _groupByWork ? Colors.white : const Color(0xFF94A3B8),
+                        fontWeight: _groupByWork ? FontWeight.bold : FontWeight.normal,
+                      ),
+                      onSelected: (_) => setState(() => _groupByWork = true),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      key: const Key('torlink_view_raw_chip'),
+                      label: const Text('Releases', style: TextStyle(fontSize: 11)),
+                      selected: !_groupByWork,
+                      selectedColor: const Color(0xFF0891B2),
+                      backgroundColor: const Color(0xFF1E1E2E),
+                      labelStyle: TextStyle(
+                        color: !_groupByWork ? Colors.white : const Color(0xFF94A3B8),
+                        fontWeight: !_groupByWork ? FontWeight.bold : FontWeight.normal,
+                      ),
+                      onSelected: (_) => setState(() => _groupByWork = false),
+                    ),
                     const SizedBox(width: 8),
-                    // Botão Buscar Obra do Acervo (Seção 6.2)
+                    // Botão Buscar Obra do Acervo
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF22D3EE),
@@ -628,7 +785,114 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
+
+              // Identificação clara da modalidade ativa (Local / Indexada Online / Ao Vivo)
+              Row(
+                children: [
+                  Icon(
+                    switch (_searchMode) {
+                      TorrentSearchMode.local => Icons.storage_rounded,
+                      TorrentSearchMode.online => Icons.shield_outlined,
+                      TorrentSearchMode.liveFederated => Icons.radar_rounded,
+                    },
+                    size: 13,
+                    color: const Color(0xFFA78BFA),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'MODALIDADE ATIVA — ${_searchMode.label.toUpperCase()}: ${_searchMode.description}',
+                      style: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 10.5,
+                        fontFamily: 'NixMono',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Seletor horizontal de Provedores / Indexadores (transferido de Media para Torlink)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    const Text(
+                      'PROVEDOR:',
+                      style: TextStyle(
+                        color: Color(0xFFA78BFA),
+                        fontFamily: 'NixMono',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        key: const Key('torlink_provider_all'),
+                        selected: _selectedSources.isEmpty,
+                        showCheckmark: false,
+                        label: const Text('Todos os Indexadores'),
+                        labelStyle: TextStyle(
+                          fontFamily: 'NixMono',
+                          fontSize: 10,
+                          color: _selectedSources.isEmpty
+                              ? Colors.white
+                              : const Color(0xFF94A3B8),
+                          fontWeight: _selectedSources.isEmpty
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                        backgroundColor: const Color(0xFF181826),
+                        selectedColor: const Color(0xFF7C3AED),
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) {
+                          setState(() => _selectedSources.clear());
+                          _executeSearch();
+                        },
+                      ),
+                    ),
+                    for (final src in enabledSources)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          key: Key('torlink_provider_${src.id}'),
+                          selected: _selectedSources.contains(src.id),
+                          showCheckmark: false,
+                          label: Text(src.name.split(' (').first),
+                          labelStyle: TextStyle(
+                            fontFamily: 'NixMono',
+                            fontSize: 10,
+                            color: _selectedSources.contains(src.id)
+                                ? Colors.white
+                                : const Color(0xFF94A3B8),
+                            fontWeight: _selectedSources.contains(src.id)
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                          backgroundColor: const Color(0xFF181826),
+                          selectedColor: const Color(0xFF7C3AED),
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (sel) {
+                            setState(() {
+                              if (sel) {
+                                _selectedSources.add(src.id);
+                              } else {
+                                _selectedSources.remove(src.id);
+                              }
+                            });
+                            _executeSearch();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
 
               // Campo de texto estilo terminal
               Container(
@@ -689,7 +953,7 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                 ),
               ),
 
-              // Painel expansível de filtros de categorias
+              // Painel expansível de filtros avançados do Torlink
               if (_isFilterDrawerOpen) _buildFilterPanel(),
             ],
           ),
@@ -752,152 +1016,293 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
   }
 
   Widget _buildFilterPanel() {
+    final maxPanelH = (MediaQuery.sizeOf(context).height * 0.28).clamp(135.0, 240.0);
     return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: const Color(0xFF161622),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFF2D2D42)),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 200),
+        constraints: BoxConstraints(maxHeight: maxPanelH),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-          Row(
-            children: [
-              const Text(
-                'Filtrar por Categoria',
-                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  const Text(
+                    'Filtrar por Categoria',
+                    style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  if (_activeFilterCount > 0)
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _selectedCategories.clear();
+                          _selectedSources.clear();
+                          _selectedResolution = null;
+                          _selectedLanguage = null;
+                          _selectedSizeBucket = null;
+                          _minSeeds = 0;
+                          _onlyWithMagnetOrLink = false;
+                        });
+                        _executeSearch();
+                      },
+                      child: const Text('Limpar todos', style: TextStyle(color: Color(0xFFA78BFA), fontSize: 11)),
+                    ),
+                ],
               ),
-              const Spacer(),
-              if (_selectedCategories.isNotEmpty)
-                TextButton(
-                  onPressed: () => setState(() => _selectedCategories.clear()),
-                  child: const Text('Limpar', style: TextStyle(color: Color(0xFFA78BFA), fontSize: 11)),
-                ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final cat in TorrentCategory.values)
-                FilterChip(
-                  label: Text(cat.label, style: const TextStyle(fontSize: 11)),
-                  selected: _selectedCategories.contains(cat),
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        _selectedCategories.add(cat);
-                      } else {
-                        _selectedCategories.remove(cat);
-                      }
-                    });
-                    _executeSearch();
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(color: Color(0xFF2D2D42), height: 1),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Text(
-                'Mínimo de Seeds',
-                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final cat in TorrentCategory.values)
+                    FilterChip(
+                      label: Text(cat.label, style: const TextStyle(fontSize: 11)),
+                      selected: _selectedCategories.contains(cat),
+                      onSelected: (selected) {
+                        setState(() {
+                          if (selected) {
+                            _selectedCategories.add(cat);
+                          } else {
+                            _selectedCategories.remove(cat);
+                          }
+                        });
+                        _executeSearch();
+                      },
+                    ),
+                ],
               ),
-              const Spacer(),
-              if (_minSeeds > 0)
-                TextButton(
-                  onPressed: () {
-                    setState(() => _minSeeds = 0);
-                    _executeSearch();
-                  },
-                  child: const Text('Limpar', style: TextStyle(color: Color(0xFFA78BFA), fontSize: 11)),
-                ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final entry in const [
-                (0, 'Qualquer'),
-                (1, '1+ seed'),
-                (5, '5+ seeds'),
-                (20, '20+ seeds'),
-                (50, '50+ seeds'),
-                (100, '100+ seeds'),
-              ])
-                ChoiceChip(
-                  label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
-                  selected: _minSeeds == entry.$1,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() => _minSeeds = entry.$1);
-                      _executeSearch();
-                    }
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(color: Color(0xFF2D2D42), height: 1),
-          const SizedBox(height: 10),
-          const Text(
-            'Ordenar Resultados',
-            style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final sort in TorrentSortOrder.values)
-                ChoiceChip(
-                  label: Text(sort.label, style: const TextStyle(fontSize: 11)),
-                  selected: _sortOrder == sort,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() => _sortOrder = sort);
-                      _executeSearch();
-                    }
-                  },
-                ),
-            ],
-          ),
-        ],
-      ),
-    )));
-  }
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFF2D2D42), height: 1),
+              const SizedBox(height: 10),
 
-  Widget _buildEmptyResultsView() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.search_off_rounded, size: 48, color: const Color(0xFF64748B).withOpacity(0.5)),
-          const SizedBox(height: 12),
-          const Text(
-            'Nenhum resultado encontrado.',
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14, fontWeight: FontWeight.bold),
+              // Resolução
+              const Text(
+                'Resolução',
+                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final entry in const <(String?, String)>[
+                    (null, 'Qualquer'),
+                    ('2160p', '2160p / 4K'),
+                    ('1080p', '1080p Full HD'),
+                    ('720p', '720p HD'),
+                    ('480p', '480p SD'),
+                  ])
+                    ChoiceChip(
+                      label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
+                      selected: _selectedResolution == entry.$1,
+                      onSelected: (_) {
+                        setState(() => _selectedResolution = entry.$1);
+                        _executeSearch();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFF2D2D42), height: 1),
+              const SizedBox(height: 10),
+
+              // Idioma / Áudio
+              const Text(
+                'Idioma / Áudio',
+                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final entry in const <(String?, String)>[
+                    (null, 'Qualquer'),
+                    ('Português (PT-BR)', 'Português (PT-BR)'),
+                    ('Dual Áudio', 'Dual Áudio'),
+                    ('Multi-Áudio', 'Multi-Áudio'),
+                    ('Inglês', 'Inglês'),
+                    ('Japonês', 'Japonês'),
+                    ('Espanhol', 'Espanhol'),
+                  ])
+                    ChoiceChip(
+                      label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
+                      selected: _selectedLanguage == entry.$1,
+                      onSelected: (_) {
+                        setState(() => _selectedLanguage = entry.$1);
+                        _executeSearch();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFF2D2D42), height: 1),
+              const SizedBox(height: 10),
+
+              // Tamanho
+              const Text(
+                'Tamanho do Arquivo',
+                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final entry in const <(String?, String)>[
+                    (null, 'Qualquer'),
+                    ('sub1g', 'Até 1 GB'),
+                    ('1to5g', '1 – 5 GB'),
+                    ('5to20g', '5 – 20 GB'),
+                    ('over20g', '20+ GB'),
+                  ])
+                    ChoiceChip(
+                      label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
+                      selected: _selectedSizeBucket == entry.$1,
+                      onSelected: (_) {
+                        setState(() => _selectedSizeBucket = entry.$1);
+                        _executeSearch();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFF2D2D42), height: 1),
+              const SizedBox(height: 10),
+
+              // Seeds & Disponibilidade
+              const Text(
+                'Mínimo de Seeds & Disponibilidade',
+                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final entry in const [
+                    (0, 'Qualquer'),
+                    (1, '1+ seed'),
+                    (5, '5+ seeds'),
+                    (20, '20+ seeds'),
+                    (50, '50+ seeds'),
+                    (100, '100+ seeds'),
+                  ])
+                    ChoiceChip(
+                      label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
+                      selected: _minSeeds == entry.$1,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() => _minSeeds = entry.$1);
+                          _executeSearch();
+                        }
+                      },
+                    ),
+                  FilterChip(
+                    label: const Text(
+                      'Somente com Magnet / Link disponível',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    selected: _onlyWithMagnetOrLink,
+                    onSelected: (sel) {
+                      setState(() => _onlyWithMagnetOrLink = sel);
+                      _executeSearch();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFF2D2D42), height: 1),
+              const SizedBox(height: 10),
+
+              const Text(
+                'Ordenar Resultados',
+                style: TextStyle(color: Color(0xFFDDD6FE), fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final sort in TorrentSortOrder.values)
+                    ChoiceChip(
+                      label: Text(sort.label, style: const TextStyle(fontSize: 11)),
+                      selected: _sortOrder == sort,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() => _sortOrder = sort);
+                          _executeSearch();
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Tente alternar para "Índice Online" ou "Ao Vivo" para consultar fontes externas via Tor.',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-          ),
-        ],
+        ),
       ),
     );
   }
 
+  Widget _buildEmptyResultsView() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off_rounded, size: 42, color: const Color(0xFF64748B).withOpacity(0.5)),
+            const SizedBox(height: 8),
+            const Text(
+              'Nenhum resultado encontrado.',
+              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Tente alternar para "Índice Online" ou "Ao Vivo" para consultar fontes externas via Tor.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _enqueueDirectHttpFromSheet(String url, String? fileName) async {
+    await _downloadController?.addDownload(
+      url: url,
+      customFileName: fileName,
+      allowClearnet: !url.contains('.onion'),
+      transportProfile: url.contains('.onion') ? 'tor_socks5' : 'direct_https',
+    );
+  }
+
+  void _openMovieBoxForGroup(TorlinkGroupedWork group) {
+    TorlinkMovieBoxSheet.show(
+      context,
+      work: group,
+      onQueueHttpDownload: _enqueueDirectHttpFromSheet,
+    );
+  }
+
   Widget _buildResultsList() {
+    final nixState = context.watch<NixState>();
     final result = _searchResult!;
+    final groupedWorks = _groupByWork
+        ? TorlinkWorkGrouper.groupRecords(
+            result.records,
+            acervoItems: nixState.userProfile.culturalItems,
+            catalogWorks: _localCatalogMatches,
+          )
+        : const <TorlinkGroupedWork>[];
+
     return Column(
       children: [
         // Barra com contagem e paginação
@@ -907,7 +1312,9 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
           child: Row(
             children: [
               Text(
-                'Resultados: ${result.totalCount} torrents indexados',
+                _groupByWork
+                    ? 'Obras: ${groupedWorks.length} (${result.records.length} releases visíveis · ${result.totalCount} indexados)'
+                    : 'Resultados: ${result.totalCount} torrents indexados',
                 style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5, fontFamily: 'monospace'),
               ),
               if (result.isCached) ...[
@@ -943,18 +1350,281 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
           ),
         ),
 
-        // Lista dos cartões
+        // Lista agrupada por obra (MovieBoxTUI) ou lista bruta de releases
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: result.records.length,
-            itemBuilder: (context, index) {
-              final rec = result.records[index];
-              return _buildTorrentCard(rec);
-            },
-          ),
+          child: _groupByWork
+              ? ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: groupedWorks.length,
+                  itemBuilder: (context, index) =>
+                      _buildGroupedWorkMovieBoxCard(groupedWorks[index]),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: result.records.length,
+                  itemBuilder: (context, index) =>
+                      _buildTorrentCard(result.records[index]),
+                ),
         ),
       ],
+    );
+  }
+
+  Widget _buildGroupedWorkMovieBoxCard(TorlinkGroupedWork group) {
+    final nixState = context.watch<NixState>();
+    final previewItem = group.matchedAcervoItem ??
+        (group.matchedCatalogWork != null
+            ? culturalItemFromCatalog(group.matchedCatalogWork!)
+            : CulturalItem(
+                id: 'torlink_${group.workKey.replaceAll(' ', '_')}',
+                title: group.displayTitle,
+                originalTitle: group.originalTitle,
+                creatorOrYear:
+                    group.year != null ? '${group.year}' : group.primaryCategory.label,
+                releaseYear: group.year,
+                category: switch (group.primaryCategory) {
+                  TorrentCategory.movies => CulturalCategory.movies,
+                  TorrentCategory.tv => CulturalCategory.series,
+                  TorrentCategory.anime => CulturalCategory.anime,
+                  TorrentCategory.manga => CulturalCategory.manga,
+                  TorrentCategory.books => CulturalCategory.books,
+                  TorrentCategory.music => CulturalCategory.music,
+                  _ => CulturalCategory.movies,
+                },
+                monogram: group.monogram,
+                isPublicInCardId: false,
+              ));
+
+    final bestRel = group.releases.first;
+    final seasons = group.seasons;
+    final resolutions = group.availableResolutions;
+    final audioTracks = group.availableAudioTracks;
+
+    return InkWell(
+      key: Key('torlink_work_card_${group.workKey}'),
+      onTap: () => _openMovieBoxForGroup(group),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF13131F),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF2D2746)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Poster / Capa local
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: CulturalCoverArt(
+                item: previewItem,
+                width: 68,
+                forceFlat: true,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF6D28D9).withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: const Color(0xFF8B5CF6).withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          group.primaryCategory.label,
+                          style: const TextStyle(
+                            color: Color(0xFFDDD6FE),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      if (group.year != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          '${group.year}',
+                          style: const TextStyle(
+                            color: Color(0xFFA78BFA),
+                            fontSize: 11.5,
+                            fontFamily: 'NixMono',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                      if (group.matchedAcervoItem != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF06B6D4).withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            'NO ACERVO',
+                            style: TextStyle(
+                              color: Color(0xFF22D3EE),
+                              fontSize: 9.5,
+                              fontFamily: 'NixMono',
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      Text(
+                        '${group.totalReleases} release(s)',
+                        style: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 11,
+                          fontFamily: 'NixMono',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    group.displayTitle,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (group.originalTitle != null)
+                    Text(
+                      group.originalTitle!,
+                      style: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 11.5,
+                        fontStyle: FontStyle.italic,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  if (group.synopsis != null && group.synopsis!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      group.synopsis!,
+                      style: const TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 11.5,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      if (group.maxSeeders != null)
+                        _metaItem(
+                          Icons.arrow_upward_rounded,
+                          'Seeds máx: ${group.maxSeeders}',
+                          color: const Color(0xFF34D399),
+                        ),
+                      if (resolutions.isNotEmpty)
+                        _metaItem(
+                          Icons.hd_outlined,
+                          resolutions.join(' / '),
+                          color: const Color(0xFFC4B5FD),
+                        ),
+                      if (seasons.isNotEmpty)
+                        _metaItem(
+                          Icons.video_library_outlined,
+                          '${seasons.length} Temp.',
+                          color: const Color(0xFF38BDF8),
+                        ),
+                      if (audioTracks.isNotEmpty)
+                        _metaItem(
+                          Icons.volume_up_outlined,
+                          'Áudio (${audioTracks.length}): ${audioTracks.take(2).join(", ")}',
+                          color: const Color(0xFF67E8F9),
+                        ),
+                      for (final prov in group.providers.take(4))
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            prov,
+                            style: const TextStyle(
+                              color: Color(0xFF94A3B8),
+                              fontSize: 10,
+                              fontFamily: 'NixMono',
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDDD6FE),
+                          side: const BorderSide(color: Color(0xFF6D28D9)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        ),
+                        onPressed: () => _openMovieBoxForGroup(group),
+                        icon: const Icon(Icons.movie_filter_rounded, size: 14),
+                        label: const Text(
+                          'Ficha & Streams',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                      if (bestRel.hasPlayableOrDownloadableLink)
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF7C3AED),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          ),
+                          onPressed: () {
+                            final src = bestRel.record.magnetUri ??
+                                bestRel.record.torrentFileUrl!;
+                            ProgressiveStreamDialog.show(
+                              context,
+                              title: bestRel.record.title,
+                              sourceUriOrPath: src,
+                              isDirectHttpStream: !src.startsWith('magnet:?') &&
+                                  !src.toLowerCase().endsWith('.torrent'),
+                            );
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                          label: Text(
+                            nixState.settings.enableProgressiveTorrentStreaming
+                                ? 'Stream P2P'
+                                : 'Stream (Opcional)',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1081,6 +1751,47 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                 ),
               const Spacer(),
 
+              // Abrir Ficha MovieBoxTUI
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF22D3EE),
+                  side: const BorderSide(color: Color(0xFF0891B2)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+                onPressed: () {
+                  final grouped = TorlinkWorkGrouper.groupRecords(
+                    [rec],
+                    acervoItems: nixState.userProfile.culturalItems,
+                    catalogWorks: _localCatalogMatches,
+                  );
+                  if (grouped.isNotEmpty) {
+                    _openMovieBoxForGroup(grouped.first);
+                  }
+                },
+                icon: const Icon(Icons.movie_filter_rounded, size: 14),
+                label: const Text('Ficha', style: TextStyle(fontSize: 11)),
+              ),
+              const SizedBox(width: 6),
+
+              // Streaming Progressivo
+              if (rec.magnetUri != null && rec.magnetUri!.isNotEmpty) ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF34D399),
+                    side: const BorderSide(color: Color(0xFF059669)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  onPressed: () => ProgressiveStreamDialog.show(
+                    context,
+                    title: rec.title,
+                    sourceUriOrPath: rec.magnetUri!,
+                  ),
+                  icon: const Icon(Icons.play_circle_outline_rounded, size: 14),
+                  label: const Text('Stream', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(width: 6),
+              ],
+
               // Copiar Magnet
               if (rec.magnetUri != null)
                 OutlinedButton.icon(
@@ -1143,37 +1854,169 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     );
   }
 
+  void _showQuickStreamInputDialog() {
+    final srcCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF12111E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFF7C3AED)),
+        ),
+        title: const Text(
+          'Iniciar Streaming Progressivo (Magnet / .torrent / HTTP)',
+          style: TextStyle(color: Colors.white, fontSize: 14.5),
+        ),
+        content: SizedBox(
+          width: 480,
+          child: TextField(
+            controller: srcCtrl,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontFamily: 'NixMono',
+            ),
+            decoration: const InputDecoration(
+              labelText: 'Link Magnet, caminho .torrent local ou URL HTTP/HLS',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF7C3AED),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              final raw = srcCtrl.text.trim();
+              if (raw.isEmpty) return;
+              Navigator.of(ctx).pop();
+              ProgressiveStreamDialog.show(
+                context,
+                title: raw.startsWith('magnet:?') ? 'Sessão Magnet P2P' : raw,
+                sourceUriOrPath: raw,
+                isDirectHttpStream: raw.startsWith('http://') ||
+                    raw.startsWith('https://') && !raw.endsWith('.torrent'),
+              );
+            },
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // -------------------------------------------------------------
-  // ABA 2: Nix Downloads (aria2 HTTP/HTTPS)
+  // ABA 2: Nix Downloads (aria2 HTTP/HTTPS + yt-dlp + spotDL)
   // -------------------------------------------------------------
   Widget _buildDownloadsManagerTab() {
+    final cliJobs = MediaCliDownloadManager.instance.jobs;
+    final currentDir = _downloadController?.downloadDir ??
+        MediaCliDownloadManager.instance.destinationDir;
+    final hasAnyItems = _downloadTasks.isNotEmpty || cliJobs.isNotEmpty;
+
     return Column(
       children: [
-        // Barra de ação: Adicionar download direto
+        // Barra de ação unificada: aria2 + yt-dlp + spotDL + Streaming + Diagnóstico CLI
         Container(
           padding: const EdgeInsets.all(14),
           color: const Color(0xFF0F0E17).withOpacity(0.5),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.download_rounded, color: Color(0xFFA78BFA), size: 20),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Fila de Downloads Diretos (HTTP/HTTPS com aria2)',
-                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
-                  overflow: TextOverflow.ellipsis,
-                ),
+              Row(
+                children: [
+                  const Icon(Icons.download_rounded, color: Color(0xFFA78BFA), size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Fila de Downloads Diretos (HTTP/HTTPS com aria2)',
+                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF7C3AED),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    onPressed: _showAddDownloadDialog,
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Adicionar URL', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('open_ytdlp_dialog_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDDD6FE),
+                        side: const BorderSide(color: Color(0xFF7C3AED)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () => AddCliMediaDownloadDialog.show(
+                        context,
+                        initialEngine: MediaCliEngineType.ytDlp,
+                        defaultDestinationDir: currentDir,
+                      ),
+                      icon: const Icon(Icons.smart_display_outlined, size: 15),
+                      label: const Text('yt-dlp (YouTube / Vídeo & Áudio)', style: TextStyle(fontSize: 11.5)),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      key: const Key('open_spotdl_dialog_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF34D399),
+                        side: const BorderSide(color: Color(0xFF059669)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () => AddCliMediaDownloadDialog.show(
+                        context,
+                        initialEngine: MediaCliEngineType.spotDl,
+                        defaultDestinationDir: currentDir,
+                      ),
+                      icon: const Icon(Icons.library_music_outlined, size: 15),
+                      label: const Text('spotDL (Metadados & Áudio)', style: TextStyle(fontSize: 11.5)),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      key: const Key('open_stream_p2p_dialog_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF22D3EE),
+                        side: const BorderSide(color: Color(0xFF0891B2)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: _showQuickStreamInputDialog,
+                      icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
+                      label: const Text('Streaming Progressivo', style: TextStyle(fontSize: 11.5)),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      key: const Key('open_cli_diagnostics_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFFBBF24),
+                        side: const BorderSide(color: Color(0xFFD97706)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () => CliToolsDiagnosticsDialog.show(context),
+                      icon: const Icon(Icons.terminal_rounded, size: 15),
+                      label: const Text('Motores CLI', style: TextStyle(fontSize: 11.5)),
+                    ),
+                  ],
                 ),
-                onPressed: _showAddDownloadDialog,
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Adicionar URL', style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
@@ -1190,7 +2033,7 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
               const Text('Destino: ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
               Expanded(
                 child: Text(
-                  _downloadController?.downloadDir ?? '',
+                  currentDir,
                   style: const TextStyle(color: Color(0xFFDDD6FE), fontSize: 11, fontFamily: 'monospace'),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1204,9 +2047,9 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
           ),
         ),
 
-        // Lista de downloads com visor retrô estilo Pager
+        // Fila centralizada (yt-dlp + spotDL + aria2 HTTP/HTTPS)
         Expanded(
-          child: _downloadTasks.isEmpty
+          child: !hasAnyItems
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1219,19 +2062,18 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Clique em "Adicionar URL" para iniciar uma transferência HTTP/HTTPS acelerada.',
+                        'Use "Adicionar URL" (aria2), "yt-dlp" ou "spotDL" para iniciar transferências reais.',
                         style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
                       ),
                     ],
                   ),
                 )
-              : ListView.builder(
+              : ListView(
                   padding: const EdgeInsets.all(12),
-                  itemCount: _downloadTasks.length,
-                  itemBuilder: (context, index) {
-                    final task = _downloadTasks[index];
-                    return _buildDownloadVisorCard(task);
-                  },
+                  children: [
+                    for (final job in cliJobs) MediaCliJobCard(job: job),
+                    for (final task in _downloadTasks) _buildDownloadVisorCard(task),
+                  ],
                 ),
         ),
       ],
@@ -1775,6 +2617,7 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
               final newPath = ctrl.text.trim();
               if (newPath.isNotEmpty) {
                 _downloadController?.setDownloadDir(newPath);
+                MediaCliDownloadManager.instance.setDestinationDir(newPath);
                 setState(() {});
               }
               Navigator.of(ctx).pop();

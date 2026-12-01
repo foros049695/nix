@@ -149,6 +149,15 @@ class UserSettings {
   final bool duressPinConfigured;
   final bool atakBridgeEnabled;
 
+  // Streaming progressivo opcional (desativado por padrão; nunca via Tor) & Player externo
+  final bool enableProgressiveTorrentStreaming;
+  final bool keepStreamedTorrentFiles;
+  final String preferredExternalPlayer; // 'auto', 'vlc', 'mpv', 'system', 'custom'
+  final String? customExternalPlayerPath;
+
+  // Modo de economia de recursos para hardware modesto
+  final bool resourceSaverMode;
+
   const UserSettings({
     this.themeMode = NixThemeMode.darkYellow,
     this.paletteType = NixPaletteType.violet,
@@ -263,6 +272,11 @@ class UserSettings {
     this.pagerLcdColor = PagerLcdColor.cyan,
     this.duressPinConfigured = true,
     this.atakBridgeEnabled = false,
+    this.enableProgressiveTorrentStreaming = false,
+    this.keepStreamedTorrentFiles = false,
+    this.preferredExternalPlayer = 'auto',
+    this.customExternalPlayerPath,
+    this.resourceSaverMode = false,
   });
 
   UserSettings copyWith({
@@ -337,6 +351,11 @@ class UserSettings {
     PagerLcdColor? pagerLcdColor,
     bool? duressPinConfigured,
     bool? atakBridgeEnabled,
+    bool? enableProgressiveTorrentStreaming,
+    bool? keepStreamedTorrentFiles,
+    String? preferredExternalPlayer,
+    String? customExternalPlayerPath,
+    bool? resourceSaverMode,
   }) {
     return UserSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -410,6 +429,15 @@ class UserSettings {
       pagerLcdColor: pagerLcdColor ?? this.pagerLcdColor,
       duressPinConfigured: duressPinConfigured ?? this.duressPinConfigured,
       atakBridgeEnabled: atakBridgeEnabled ?? this.atakBridgeEnabled,
+      enableProgressiveTorrentStreaming:
+          enableProgressiveTorrentStreaming ?? this.enableProgressiveTorrentStreaming,
+      keepStreamedTorrentFiles:
+          keepStreamedTorrentFiles ?? this.keepStreamedTorrentFiles,
+      preferredExternalPlayer:
+          preferredExternalPlayer ?? this.preferredExternalPlayer,
+      customExternalPlayerPath:
+          customExternalPlayerPath ?? this.customExternalPlayerPath,
+      resourceSaverMode: resourceSaverMode ?? this.resourceSaverMode,
     );
   }
 
@@ -452,6 +480,11 @@ class UserSettings {
         'pagerLcdColor': pagerLcdColor.name,
         'transportProfile': transportProfile,
         'moduleTransportPreferences': moduleTransportPreferences.toJson(),
+        'enableProgressiveTorrentStreaming': enableProgressiveTorrentStreaming,
+        'keepStreamedTorrentFiles': keepStreamedTorrentFiles,
+        'preferredExternalPlayer': preferredExternalPlayer,
+        'customExternalPlayerPath': customExternalPlayerPath,
+        'resourceSaverMode': resourceSaverMode,
       };
 
   Map<String, dynamic> toJson() => {
@@ -627,6 +660,11 @@ class UserSettings {
       pagerCaseColor: PagerCaseColor.read(json['pagerCaseColor']),
       pagerLcdColor: PagerLcdColor.read(json['pagerLcdColor']),
       transportProfile: (json['transportProfile'] as String?) ?? 'Tor Onion v3 (Fail-Closed)',
+      enableProgressiveTorrentStreaming: (json['enableProgressiveTorrentStreaming'] as bool?) ?? false,
+      keepStreamedTorrentFiles: (json['keepStreamedTorrentFiles'] as bool?) ?? false,
+      preferredExternalPlayer: (json['preferredExternalPlayer'] as String?) ?? 'auto',
+      customExternalPlayerPath: json['customExternalPlayerPath'] as String?,
+      resourceSaverMode: (json['resourceSaverMode'] as bool?) ?? false,
     );
   }
 }
