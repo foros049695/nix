@@ -9,6 +9,7 @@ import '../../core/downloads/models/download_task.dart';
 import '../../core/downloads/safe_file_launcher.dart';
 import '../../core/media/catalog_cultural_item.dart';
 import '../../core/media/catalog_database.dart';
+import '../../core/media/torlink_cover_fetcher.dart';
 import '../../core/torrent_index/adapters/indexer_sources_manager.dart';
 import '../../core/torrent_index/api/nix_online_search_api.dart';
 import '../../core/torrent_index/api/torrent_online_client.dart';
@@ -121,6 +122,8 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     MediaCliDownloadManager.instance.onImportAudioTracks = nixState.addTracksToAudioLibrary;
     MediaCliDownloadManager.instance.removeListener(_onCliJobsChanged);
     MediaCliDownloadManager.instance.addListener(_onCliJobsChanged);
+    TorlinkCoverFetcher.instance.removeListener(_onCliJobsChanged);
+    TorlinkCoverFetcher.instance.addListener(_onCliJobsChanged);
 
     _totalLocalRecords = await _db!.getRecordCount();
     _lastSyncDate = await _db!.getLastSyncDate();
@@ -155,6 +158,7 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
     _searchController.dispose();
     _downloadController?.removeListener(_onTasksChanged);
     MediaCliDownloadManager.instance.removeListener(_onCliJobsChanged);
+    TorlinkCoverFetcher.instance.removeListener(_onCliJobsChanged);
     // O downloadController roda em segundo plano vinculado ao NixState; não o encerra ao mudar de aba.
     if (widget.database == null) {
       _db?.close();
@@ -1372,7 +1376,7 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
 
   Widget _buildGroupedWorkMovieBoxCard(TorlinkGroupedWork group) {
     final nixState = context.watch<NixState>();
-    final previewItem = group.matchedAcervoItem ??
+    var previewItem = group.matchedAcervoItem ??
         (group.matchedCatalogWork != null
             ? culturalItemFromCatalog(group.matchedCatalogWork!)
             : CulturalItem(
@@ -1394,6 +1398,21 @@ class _TorrentDownloadsStageState extends State<TorrentDownloadsStage> {
                 monogram: group.monogram,
                 isPublicInCardId: false,
               ));
+
+    if (previewItem.localImagePath == null || previewItem.localImagePath!.isEmpty) {
+      final fetched = TorlinkCoverFetcher.instance.cachedPathFor(group.workKey);
+      if (fetched != null) {
+        previewItem = previewItem.copyWith(localImagePath: fetched);
+      } else if (_searchMode != TorrentSearchMode.local) {
+        TorlinkCoverFetcher.instance.ensureCoverFetched(
+          workKey: group.workKey,
+          title: group.displayTitle,
+          category: group.primaryCategory,
+          year: group.year,
+          useTor: nixState.isTorRunning,
+        );
+      }
+    }
 
     final bestRel = group.releases.first;
     final seasons = group.seasons;

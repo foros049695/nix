@@ -1,4 +1,37 @@
+import 'dart:convert';
 import 'dart:io';
+
+/// Metadado real de uma faixa de áudio detectada via `ffprobe`.
+class AudioTrackInfo {
+  final int trackIndex; // 0-based entre streams de áudio
+  final String language;
+  final String? title;
+  final String codec;
+  final int channels;
+
+  const AudioTrackInfo({
+    required this.trackIndex,
+    required this.language,
+    this.title,
+    required this.codec,
+    required this.channels,
+  });
+
+  String get displayLabel {
+    final parts = <String>['Faixa #${trackIndex + 1}'];
+    if (title != null && title!.trim().isNotEmpty) {
+      parts.add(title!.trim());
+    }
+    if (language.isNotEmpty && language.toLowerCase() != 'und') {
+      parts.add(language.toUpperCase());
+    }
+    final ch = channels >= 6
+        ? '5.1'
+        : (channels == 2 ? 'Estéreo' : (channels == 1 ? 'Mono' : '${channels}ch'));
+    parts.add('${codec.toUpperCase()} $ch');
+    return parts.join(' · ');
+  }
+}
 
 /// Descritor de um reprodutor externo de mídia ou cliente BitTorrent instalado no sistema.
 class DetectedMediaTool {
@@ -39,6 +72,12 @@ class ExternalPlayerLauncher {
 
   static List<String> _candidateSearchDirs() {
     final dirs = <String>[];
+    // 1. Binários embutidos nativamente no bundle do NIX (<exe_dir>/tools)
+    try {
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      dirs.add('$exeDir${Platform.pathSeparator}tools');
+      dirs.add(exeDir);
+    } catch (_) {}
     final envPath = Platform.environment['PATH'] ?? '';
     final sep = Platform.isWindows ? ';' : ':';
     for (final part in envPath.split(sep)) {
@@ -53,6 +92,52 @@ class ExternalPlayerLauncher {
       dirs.addAll(const ['/usr/bin', '/usr/local/bin', '/snap/bin', '/bin']);
     }
     return dirs.toSet().toList();
+  }
+
+  /// Detecta as faixas de áudio reais (idioma, título, codec, canais) via `ffprobe`.
+  static Future<List<AudioTrackInfo>> probeAudioTracks(
+    String filePathOrUrl,
+  ) async {
+    final ffprobe = resolveBinary('ffprobe');
+    if (ffprobe == null || filePathOrUrl.trim().isEmpty) return const [];
+    try {
+      final res = await Process.run(ffprobe, [
+        '-v',
+        'quiet',
+        '-print_format',
+        'json',
+        '-show_streams',
+        '-select_streams',
+        'a',
+        filePathOrUrl,
+      ]).timeout(const Duration(seconds: 4));
+      if (res.exitCode != 0) return const [];
+      final decoded = jsonDecode('${res.stdout}');
+      if (decoded is! Map || decoded['streams'] is! List) return const [];
+      final streams = decoded['streams'] as List;
+      final out = <AudioTrackInfo>[];
+      for (int i = 0; i < streams.length; i++) {
+        final s = streams[i];
+        if (s is! Map) continue;
+        final tags = s['tags'] is Map ? s['tags'] as Map : const {};
+        final lang = '${tags['language'] ?? tags['LANGUAGE'] ?? ''}'.trim();
+        final title = '${tags['title'] ?? tags['TITLE'] ?? ''}'.trim();
+        final codec = '${s['codec_name'] ?? 'audio'}'.trim();
+        final channels = int.tryParse('${s['channels'] ?? 2}') ?? 2;
+        out.add(
+          AudioTrackInfo(
+            trackIndex: i,
+            language: lang,
+            title: title.isNotEmpty ? title : null,
+            codec: codec,
+            channels: channels,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Localiza um executável dinamicamente nos diretórios do sistema e PATH do usuário.

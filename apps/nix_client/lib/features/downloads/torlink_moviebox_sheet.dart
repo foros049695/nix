@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/downloads/external_player_launcher.dart';
 import '../../core/media/catalog_cultural_item.dart';
+import '../../core/media/torlink_cover_fetcher.dart';
 import '../../core/models/cultural_item.dart';
 import '../../core/security/file_picker_adapter.dart';
 import '../../core/torrent_index/models/torrent_record.dart';
@@ -115,34 +116,47 @@ class _TorlinkMovieBoxSheetState extends State<TorlinkMovieBoxSheet> {
   }
 
   CulturalItem _buildPreviewCulturalItem() {
-    if (widget.work.matchedAcervoItem != null) {
-      return widget.work.matchedAcervoItem!;
+    var base = widget.work.matchedAcervoItem ??
+        (widget.work.matchedCatalogWork != null
+            ? culturalItemFromCatalog(widget.work.matchedCatalogWork!)
+            : CulturalItem(
+                id: 'torlink_${widget.work.workKey.replaceAll(' ', '_')}',
+                title: widget.work.displayTitle,
+                originalTitle: widget.work.originalTitle,
+                creatorOrYear: widget.work.year != null
+                    ? '${widget.work.year}'
+                    : switch (widget.work.primaryCategory) {
+                        TorrentCategory.movies => CulturalCategory.movies.label,
+                        TorrentCategory.tv => CulturalCategory.series.label,
+                        TorrentCategory.anime => CulturalCategory.anime.label,
+                        TorrentCategory.manga => CulturalCategory.manga.label,
+                        TorrentCategory.books => CulturalCategory.books.label,
+                        TorrentCategory.music => CulturalCategory.music.label,
+                        _ => CulturalCategory.movies.label,
+                      },
+                releaseYear: widget.work.year,
+                category: switch (widget.work.primaryCategory) {
+                  TorrentCategory.movies => CulturalCategory.movies,
+                  TorrentCategory.tv => CulturalCategory.series,
+                  TorrentCategory.anime => CulturalCategory.anime,
+                  TorrentCategory.manga => CulturalCategory.manga,
+                  TorrentCategory.books => CulturalCategory.books,
+                  TorrentCategory.music => CulturalCategory.music,
+                  _ => CulturalCategory.movies,
+                },
+                monogram: widget.work.monogram,
+                genres: widget.work.genres,
+                synopsis: widget.work.synopsis,
+                source: 'manual',
+                isPublicInCardId: false,
+              ));
+    if (base.localImagePath == null || base.localImagePath!.isEmpty) {
+      final fetched = TorlinkCoverFetcher.instance.cachedPathFor(widget.work.workKey);
+      if (fetched != null) {
+        base = base.copyWith(localImagePath: fetched);
+      }
     }
-    if (widget.work.matchedCatalogWork != null) {
-      return culturalItemFromCatalog(widget.work.matchedCatalogWork!);
-    }
-    final cat = switch (widget.work.primaryCategory) {
-      TorrentCategory.movies => CulturalCategory.movies,
-      TorrentCategory.tv => CulturalCategory.series,
-      TorrentCategory.anime => CulturalCategory.anime,
-      TorrentCategory.manga => CulturalCategory.manga,
-      TorrentCategory.books => CulturalCategory.books,
-      TorrentCategory.music => CulturalCategory.music,
-      _ => CulturalCategory.movies,
-    };
-    return CulturalItem(
-      id: 'torlink_${widget.work.workKey.replaceAll(' ', '_')}',
-      title: widget.work.displayTitle,
-      originalTitle: widget.work.originalTitle,
-      creatorOrYear: widget.work.year != null ? '${widget.work.year}' : cat.label,
-      releaseYear: widget.work.year,
-      category: cat,
-      monogram: widget.work.monogram,
-      genres: widget.work.genres,
-      synopsis: widget.work.synopsis,
-      source: 'manual',
-      isPublicInCardId: false,
-    );
+    return base;
   }
 
   Future<void> _addWorkToAcervo(NixState nixState) async {

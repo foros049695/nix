@@ -107,6 +107,14 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
   DateTime? _startedAt;
   bool _playerLaunched = false;
   bool _autoLaunchPlayerWhenReady = true;
+  bool _disposed = false;
+  HttpServer? _streamServer;
+  int? _streamServerPort;
+  bool _probedAudio = false;
+  List<AudioTrackInfo> _detectedAudioTracks = const [];
+  List<AudioTrackInfo> get detectedAudioTracks => List.unmodifiable(_detectedAudioTracks);
+  String? get localStreamUrl =>
+      _streamServerPort != null ? 'http://127.0.0.1:$_streamServerPort/stream' : null;
 
   List<TorrentStreamFileEntry> _files = const [];
   List<TorrentStreamFileEntry> get files => List.unmodifiable(_files);
@@ -191,14 +199,14 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
   }
 
   /// Meta de buffer inicial antes de disparar o player:
-  /// mín. entre 10 MB e 10% do arquivo selecionado (ou o arquivo todo se menor que 2 MB).
+  /// mín. entre 8 MB e 5% do arquivo selecionado (ou o arquivo todo se menor que 2 MB).
   int get targetInitialBufferBytes {
     final f = selectedFile;
     final len = (f != null && f.lengthBytes > 0) ? f.lengthBytes : _totalBytes;
     if (len <= 0) return 4 * 1024 * 1024; // 4 MB até conhecer o tamanho real
     if (len <= 2 * 1024 * 1024) return len;
-    final tenPercent = (len * 0.10).round();
-    return tenPercent.clamp(2 * 1024 * 1024, 10 * 1024 * 1024);
+    final fivePercent = (len * 0.05).round();
+    return fivePercent.clamp(2 * 1024 * 1024, 8 * 1024 * 1024);
   }
 
   double get initialBufferFraction {
@@ -362,12 +370,16 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
         '--enable-dht=true',
         '--bt-enable-lpd=false',
         '--enable-peer-exchange=true',
+        '--bt-max-peers=80',
+        '--bt-request-peer-speed-limit=2M',
+        '--bt-tracker-connect-timeout=10',
+        '--bt-tracker-timeout=10',
         '--seed-time=0',
         '--bt-prioritize-piece=head=16M,tail=4M',
         '--file-allocation=none',
         '--allow-overwrite=true',
         '--auto-file-renaming=false',
-        '--max-overall-upload-limit=64K',
+        '--max-overall-upload-limit=256K',
         '--stop-with-process=$pid',
         '--quiet=true',
       ];
@@ -549,6 +561,21 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
       }
 
       final chosen = selectedFile;
+      if (!_probedAudio &&
+          chosen != null &&
+          chosen.completedBytes >= 512 * 1024 &&
+          File(chosen.path).existsSync()) {
+        _probedAudio = true;
+        unawaited(
+          ExternalPlayerLauncher.probeAudioTracks(chosen.path).then((tracks) {
+            if (tracks.isNotEmpty) {
+              _detectedAudioTracks = tracks;
+              notifyListeners();
+            }
+          }),
+        );
+      }
+
       if (stateStr == 'complete' ||
           (chosen != null &&
               chosen.lengthBytes > 0 &&
@@ -610,15 +637,115 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Abre imediatamente o arquivo parcial/completo no player externo configurado.
+  Future<String> _ensureLoopbackRangeServer(TorrentStreamFileEntry target) async {
+    if (_streamServer == null) {
+      _streamServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      _streamServerPort = _streamServer!.port;
+      _streamServer!.listen((HttpRequest req) async {
+        final fEntry = selectedFile;
+        if (fEntry == null) {
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+          return;
+        }
+        final file = File(fEntry.path);
+        if (!file.existsSync()) {
+          req.response.statusCode = HttpStatus.serviceUnavailable;
+          await req.response.close();
+          return;
+        }
+        final diskLen = file.lengthSync();
+        final totalLen = fEntry.lengthBytes > 0 ? fEntry.lengthBytes : diskLen;
+        if (totalLen <= 0) {
+          req.response.statusCode = HttpStatus.serviceUnavailable;
+          await req.response.close();
+          return;
+        }
+
+        final lower = fEntry.fileName.toLowerCase();
+        final mime = lower.endsWith('.mp4') || lower.endsWith('.m4v')
+            ? ContentType('video', 'mp4')
+            : lower.endsWith('.webm')
+                ? ContentType('video', 'webm')
+                : lower.endsWith('.mp3')
+                    ? ContentType('audio', 'mpeg')
+                    : ContentType('video', 'x-matroska');
+
+        final rangeHeader = req.headers.value(HttpHeaders.rangeHeader);
+        int start = 0;
+        int end = totalLen - 1;
+        bool isRange = false;
+
+        if (rangeHeader != null && rangeHeader.startsWith('bytes=')) {
+          isRange = true;
+          final parts = rangeHeader.substring(6).split('-');
+          start = int.tryParse(parts[0].trim()) ?? 0;
+          if (parts.length > 1 && parts[1].trim().isNotEmpty) {
+            end = (int.tryParse(parts[1].trim()) ?? end).clamp(start, totalLen - 1);
+          } else {
+            // Limita janela por requisição a 4 MB para streaming progressivo fluido
+            end = (start + 4 * 1024 * 1024 - 1).clamp(start, totalLen - 1);
+          }
+        }
+
+        if (start >= diskLen) {
+          // Aguarda brevemente o aria2 materializar o trecho solicitado
+          for (int w = 0; w < 10 && start >= (file.existsSync() ? file.lengthSync() : 0); w++) {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+          }
+        }
+
+        final currentDiskLen = file.existsSync() ? file.lengthSync() : 0;
+        if (start >= currentDiskLen) {
+          req.response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+          await req.response.close();
+          return;
+        }
+        final safeEnd = end.clamp(start, currentDiskLen - 1);
+        final chunkLen = safeEnd - start + 1;
+
+        req.response.statusCode = isRange ? HttpStatus.partialContent : HttpStatus.ok;
+        req.response.headers.contentType = mime;
+        req.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+        if (isRange) {
+          req.response.headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $start-$safeEnd/$totalLen',
+          );
+        }
+        req.response.contentLength = chunkLen;
+
+        final raf = await file.open();
+        try {
+          await raf.setPosition(start);
+          int remaining = chunkLen;
+          while (remaining > 0) {
+            final toRead = remaining > 65536 ? 65536 : remaining;
+            final bytes = await raf.read(toRead);
+            if (bytes.isEmpty) break;
+            req.response.add(bytes);
+            remaining -= bytes.length;
+          }
+        } finally {
+          await raf.close();
+        }
+        await req.response.close();
+      });
+    }
+    return 'http://127.0.0.1:$_streamServerPort/stream';
+  }
+
+  /// Abre imediatamente o stream local HTTP Range no player externo configurado.
   Future<void> launchPlayerNow({ExternalPlaybackOptions? overrideOptions}) async {
     final chosen = selectedFile;
     if (chosen == null) {
       throw StateError('O arquivo de mídia ainda não foi materializado em disco.');
     }
     final file = File(chosen.path);
-    if (!file.existsSync()) {
-      throw StateError('Aguardando criação dos primeiros blocos em disco (${chosen.fileName}).');
+    if (!file.existsSync() || chosen.completedBytes < 256 * 1024) {
+      throw StateError(
+        'Aguardando buffer mínimo inicial (256 KB) para "${chosen.fileName}" antes de abrir o player.',
+      );
     }
 
     final opts = overrideOptions ?? _playbackOptions;
@@ -631,8 +758,10 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
       autoSub = torrentSub?.path;
     }
 
+    final streamUrl = await _ensureLoopbackRangeServer(chosen);
+
     await ExternalPlayerLauncher.launchMedia(
-      file.path,
+      streamUrl,
       options: ExternalPlaybackOptions(
         preferredPlayerId: opts.preferredPlayerId,
         customPlayerPath: opts.customPlayerPath,
@@ -645,7 +774,7 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
     if (_phase != ProgressiveStreamPhase.completed) {
       _phase = ProgressiveStreamPhase.playing;
     }
-    _log('Player externo iniciado para "${chosen.fileName}".');
+    _log('Player externo iniciado via HTTP Range local ($streamUrl) para "${chosen.fileName}".');
     notifyListeners();
   }
 
@@ -656,6 +785,11 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
   }) async {
     _pollTimer?.cancel();
     _pollTimer = null;
+    await _streamServer?.close(force: true);
+    _streamServer = null;
+    _streamServerPort = null;
+    _probedAudio = false;
+    _detectedAudioTracks = const [];
 
     if (_engineProcess != null) {
       try {
@@ -707,7 +841,9 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
     }
 
     _phase = ProgressiveStreamPhase.stopped;
-    notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+    }
     return preservedPath;
   }
 
@@ -742,6 +878,7 @@ class ProgressiveTorrentStreamer extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     unawaited(stopSession(keepFiles: !_isTempCacheDir));
     super.dispose();
   }

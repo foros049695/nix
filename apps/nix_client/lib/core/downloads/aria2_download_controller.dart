@@ -1250,8 +1250,13 @@ class Aria2DownloadController extends ChangeNotifier {
     final pathDirs = (Platform.environment['PATH'] ?? '')
         .split(Platform.isWindows ? ';' : ':')
         .where((d) => d.trim().isNotEmpty);
+    String? bundleToolsDir;
+    try {
+      bundleToolsDir = '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}tools';
+    } catch (_) {}
 
     final candidates = [
+      if (bundleToolsDir != null) '$bundleToolsDir/aria2c',
       if (home != null) '$home/.local/bin/aria2c-wrapper',
       if (home != null) '$home/.local/bin/aria2c-bin',
       if (home != null) '$home/.local/bin/aria2c',

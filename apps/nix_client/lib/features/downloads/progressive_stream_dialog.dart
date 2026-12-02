@@ -493,8 +493,9 @@ class _ProgressiveStreamDialogState extends State<ProgressiveStreamDialog> {
                                 ),
                                 const SizedBox(width: 8),
                                 SizedBox(
-                                  width: 130,
+                                  width: 215,
                                   child: DropdownButtonFormField<int?>(
+                                    isExpanded: true,
                                     value: _audioTrackIndex,
                                     dropdownColor: const Color(0xFF1A1A2E),
                                     style: const TextStyle(
@@ -502,27 +503,38 @@ class _ProgressiveStreamDialogState extends State<ProgressiveStreamDialog> {
                                       fontSize: 11.5,
                                     ),
                                     decoration: const InputDecoration(
-                                      labelText: 'Faixa Áudio',
+                                      labelText: 'Faixa de Áudio',
                                       isDense: true,
                                       border: OutlineInputBorder(),
                                     ),
-                                    items: const [
-                                      DropdownMenuItem(
+                                    items: [
+                                      const DropdownMenuItem(
                                         value: null,
-                                        child: Text('Padrão'),
+                                        child: Text('Padrão do arquivo', overflow: TextOverflow.ellipsis),
                                       ),
-                                      DropdownMenuItem(
-                                        value: 0,
-                                        child: Text('Faixa #1'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 1,
-                                        child: Text('Faixa #2'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 2,
-                                        child: Text('Faixa #3'),
-                                      ),
+                                      if (_streamer.detectedAudioTracks.isNotEmpty)
+                                        for (final tr in _streamer.detectedAudioTracks)
+                                          DropdownMenuItem(
+                                            value: tr.trackIndex,
+                                            child: Text(
+                                              tr.displayLabel,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          )
+                                      else ...const [
+                                        DropdownMenuItem(
+                                          value: 0,
+                                          child: Text('Faixa #1 (Áudio Principal)', overflow: TextOverflow.ellipsis),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 1,
+                                          child: Text('Faixa #2 (Áudio Secundário / Dub)', overflow: TextOverflow.ellipsis),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 2,
+                                          child: Text('Faixa #3 (Áudio Alternativo)', overflow: TextOverflow.ellipsis),
+                                        ),
+                                      ],
                                     ],
                                     onChanged: (v) =>
                                         setState(() => _audioTrackIndex = v),

@@ -63,29 +63,16 @@ class HomeSidebar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(
-                    dragDevices: const {
-                      PointerDeviceKind.touch,
-                      PointerDeviceKind.mouse,
-                      PointerDeviceKind.trackpad,
-                      PointerDeviceKind.stylus,
-                    },
-                  ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _filterChip(context, nixState, ConversationFilter.all, 'Todos'),
-                        const SizedBox(width: 4),
-                        _filterChip(context, nixState, ConversationFilter.privateChats, 'Privado'),
-                        const SizedBox(width: 4),
-                        _filterChip(context, nixState, ConversationFilter.unread, 'Não lidas'),
-                        const SizedBox(width: 4),
-                        _filterChip(context, nixState, ConversationFilter.pinned, 'Fixadas'),
-                      ],
-                    ),
-                  ),
+                _HorizontalFilterStrip(
+                  children: [
+                    _filterChip(context, nixState, ConversationFilter.all, 'Todos'),
+                    const SizedBox(width: 4),
+                    _filterChip(context, nixState, ConversationFilter.privateChats, 'Privado'),
+                    const SizedBox(width: 4),
+                    _filterChip(context, nixState, ConversationFilter.unread, 'Não lidas'),
+                    const SizedBox(width: 4),
+                    _filterChip(context, nixState, ConversationFilter.pinned, 'Fixadas'),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -736,6 +723,90 @@ class _DirectChatItemTile extends StatelessWidget {
         ),
       ),
       child: tile,
+    );
+  }
+}
+
+class _HorizontalFilterStrip extends StatefulWidget {
+  final List<Widget> children;
+
+  const _HorizontalFilterStrip({required this.children});
+
+  @override
+  State<_HorizontalFilterStrip> createState() => _HorizontalFilterStripState();
+}
+
+class _HorizontalFilterStripState extends State<_HorizontalFilterStrip> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollBy(double delta) {
+    if (!_controller.hasClients) return;
+    final target = (_controller.offset + delta)
+        .clamp(0.0, _controller.position.maxScrollExtent);
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        InkWell(
+          key: const Key('home_filters_scroll_left'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => _scrollBy(-96),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            child: Icon(Icons.chevron_left_rounded,
+                size: 16, color: NixColors.textSecondary),
+          ),
+        ),
+        Expanded(
+          child: Listener(
+            onPointerSignal: (signal) {
+              if (signal is PointerScrollEvent && _controller.hasClients) {
+                final target = (_controller.offset + signal.scrollDelta.dy)
+                    .clamp(0.0, _controller.position.maxScrollExtent);
+                _controller.jumpTo(target);
+              }
+            },
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: const {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.trackpad,
+                  PointerDeviceKind.stylus,
+                },
+              ),
+              child: SingleChildScrollView(
+                controller: _controller,
+                scrollDirection: Axis.horizontal,
+                child: Row(children: widget.children),
+              ),
+            ),
+          ),
+        ),
+        InkWell(
+          key: const Key('home_filters_scroll_right'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => _scrollBy(96),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            child: Icon(Icons.chevron_right_rounded,
+                size: 16, color: NixColors.textSecondary),
+          ),
+        ),
+      ],
     );
   }
 }

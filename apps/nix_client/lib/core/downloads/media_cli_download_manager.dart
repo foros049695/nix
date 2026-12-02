@@ -130,6 +130,8 @@ class YtDlpDownloadAdapter {
         : '${job.destinationDir}${Platform.pathSeparator}%(title).140s.%(ext)s';
 
     final args = <String>[
+      '--ignore-config',
+      '--no-write-subs',
       '--newline',
       '--progress',
       '--no-mtime',
@@ -181,7 +183,7 @@ class YtDlpDownloadAdapter {
       // Embed-thumbnail é suportado nativamente em mp3, m4a, mp4, mkv, flac, opus
       if (const {'mp3', 'm4a', 'mp4', 'mkv', 'flac', 'opus'}
           .contains(job.containerFormat)) {
-        args.add('--embed-thumbnail');
+        args.addAll(['--embed-thumbnail', '--convert-thumbnails', 'jpg']);
       }
     }
 
@@ -217,6 +219,12 @@ class SpotDlDownloadAdapter {
       validFormat,
       '--bitrate',
       bitrate,
+      '--threads',
+      '8',
+      '--preload',
+      '--simple-tui',
+      '--lyrics',
+      'synced',
       '--output',
       outTemplate,
     ];

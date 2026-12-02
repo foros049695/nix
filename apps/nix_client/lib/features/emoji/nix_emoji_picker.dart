@@ -379,28 +379,82 @@ class _NixEmojiPickerState extends State<NixEmojiPicker> {
           ),
           SizedBox(
             height: 32,
-            child: Listener(
-              onPointerSignal: (signal) {
-                // Rolagem horizontal das categorias com a roda do mouse.
-                if (signal is PointerScrollEvent && _tabsScroll.hasClients) {
-                  final target = (_tabsScroll.offset + signal.scrollDelta.dy)
-                      .clamp(0.0, _tabsScroll.position.maxScrollExtent);
-                  _tabsScroll.jumpTo(target);
-                }
-              },
-              child: SingleChildScrollView(
-                controller: _tabsScroll,
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    _tab(_recentKey, Icons.history_rounded, 'Recentes'),
-                    _tab(_favKey, Icons.star_border_rounded, 'Favoritos'),
-                    for (final cat in nixAllEmojiCategories.keys)
-                      _tab(cat, _categoryIcons[cat] ?? Icons.emoji_emotions_outlined, cat),
-                  ],
+            child: Row(
+              children: [
+                InkWell(
+                  key: const Key('emoji_cats_scroll_left'),
+                  onTap: () {
+                    if (_tabsScroll.hasClients) {
+                      final target = (_tabsScroll.offset - 120.0)
+                          .clamp(0.0, _tabsScroll.position.maxScrollExtent);
+                      _tabsScroll.animateTo(
+                        target,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    child: Icon(Icons.chevron_left_rounded,
+                        size: 16, color: NixColors.textSecondary),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Listener(
+                    onPointerSignal: (signal) {
+                      // Rolagem horizontal das categorias com a roda do mouse.
+                      if (signal is PointerScrollEvent && _tabsScroll.hasClients) {
+                        final target = (_tabsScroll.offset + signal.scrollDelta.dy)
+                            .clamp(0.0, _tabsScroll.position.maxScrollExtent);
+                        _tabsScroll.jumpTo(target);
+                      }
+                    },
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(
+                        dragDevices: const {
+                          PointerDeviceKind.touch,
+                          PointerDeviceKind.mouse,
+                          PointerDeviceKind.trackpad,
+                          PointerDeviceKind.stylus,
+                        },
+                      ),
+                      child: SingleChildScrollView(
+                        controller: _tabsScroll,
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Row(
+                          children: [
+                            _tab(_recentKey, Icons.history_rounded, 'Recentes'),
+                            _tab(_favKey, Icons.star_border_rounded, 'Favoritos'),
+                            for (final cat in nixAllEmojiCategories.keys)
+                              _tab(cat, _categoryIcons[cat] ?? Icons.emoji_emotions_outlined, cat),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  key: const Key('emoji_cats_scroll_right'),
+                  onTap: () {
+                    if (_tabsScroll.hasClients) {
+                      final target = (_tabsScroll.offset + 120.0)
+                          .clamp(0.0, _tabsScroll.position.maxScrollExtent);
+                      _tabsScroll.animateTo(
+                        target,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    child: Icon(Icons.chevron_right_rounded,
+                        size: 16, color: NixColors.textSecondary),
+                  ),
+                ),
+              ],
             ),
           ),
           Divider(height: 1, color: NixColors.surfaceBorder),
