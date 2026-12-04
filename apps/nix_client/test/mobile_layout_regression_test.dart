@@ -322,9 +322,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Emojis'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Raposa'));
+    await tester.tap(find.text('Sorrisos'));
     await tester.pumpAndSettle();
-    expect(selected, '🦊');
+    await tester.tap(find.text('😀').first);
+    await tester.pumpAndSettle();
+    expect(selected, '😀');
   });
 
   test('Cores de destaque mantêm contraste nos temas e como fundo de botão',

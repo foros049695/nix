@@ -238,13 +238,15 @@ class HomeSidebar extends StatelessWidget {
           borderRadius: NixTokens.borderSm,
           border: Border.all(color: selected ? accent : NixColors.surfaceBorder),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 13, color: selected ? context.accentTextColor : NixColors.textSecondary),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 13, color: selected ? context.accentTextColor : NixColors.textSecondary),
+              const SizedBox(width: 4),
+              Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -254,8 +256,7 @@ class HomeSidebar extends StatelessWidget {
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
-            ),
-            if (badgeCount > 0) ...[
+              if (badgeCount > 0) ...[
               const SizedBox(width: 3),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -271,6 +272,7 @@ class HomeSidebar extends StatelessWidget {
               ),
             ],
           ],
+        ),
         ),
       ),
     );

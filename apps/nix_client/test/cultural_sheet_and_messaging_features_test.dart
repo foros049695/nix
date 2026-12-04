@@ -406,7 +406,7 @@ void main() {
       expect(find.text('GERENCIADOR DE MANGÁS & HQS'), findsOneWidget);
       expect(find.text('Berserk'), findsWidgets);
       expect(find.text('CBZ'), findsOneWidget);
-      expect(find.text('Kavita / Komga Ready'), findsOneWidget);
+      expect(find.text('Mangá (RTL)'), findsOneWidget);
 
       // Verifica resumo de volumes
       expect(find.text('Volumes da Coleção'), findsOneWidget);

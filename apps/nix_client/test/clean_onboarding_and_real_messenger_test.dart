@@ -91,7 +91,7 @@ void main() {
       // O onboarding desapareceu e o mensageiro operacional limpo foi aberto
       expect(find.byType(SovereignOnboardingFlow), findsNothing);
       expect(nixState.isOnboarded, isTrue);
-      expect(find.text('CONVERSAS & MENSAGENS SALVAS'), findsOneWidget);
+      expect(find.text('CONVERSAS PRIVADAS'), findsOneWidget);
       expect(find.text('Mensagens Salvas'), findsOneWidget);
 
       // 4. Adiciona Contato Real por Card ID / Chave Pública

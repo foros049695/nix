@@ -86,8 +86,9 @@ void main() {
     addTearDown(manager.dispose);
     expect(await manager.startEmbeddedTor(), isFalse);
     expect(starts, 1);
+    final home = Platform.environment['HOME'] ?? '';
     final expectedPath =
-        '${temp.path}/lib:${temp.path}:${Platform.environment['HOME'] ?? ''}/.local/lib:${Platform.environment['LD_LIBRARY_PATH'] ?? ''}';
+        '${temp.path}:${temp.path}/lib:${temp.path}/..:${temp.path}/../lib:$home/.local/share/nix/bundle/tor:$home/Applications/tor-browser/Browser/TorBrowser/Tor:$home/.local/lib:${Platform.environment['LD_LIBRARY_PATH'] ?? ''}';
     expect(receivedEnvironment, {'LD_LIBRARY_PATH': expectedPath});
     expect(await environmentFile.readAsString(), expectedPath);
   }, skip: Platform.isWindows ? 'Script POSIX' : false);

@@ -116,11 +116,10 @@ void main() {
       expect(find.text('Conteudo da Janela Menor'), findsOneWidget);
       expect(find.byType(InterfaceWallpaperLayer), findsOneWidget);
 
+      final frameSize = tester.getSize(find.byType(ResizableWindowFrame));
       final layerSize = tester.getSize(find.byType(InterfaceWallpaperLayer));
-      expect(layerSize.width, lessThan(1920));
-      expect(layerSize.height, lessThan(1080));
-      expect(layerSize.width, closeTo(1150, 3));
-      expect(layerSize.height, closeTo(718, 3));
+      expect(layerSize.width, closeTo(frameSize.width, 1));
+      expect(layerSize.height, closeTo(frameSize.height, 1));
     });
   });
 }

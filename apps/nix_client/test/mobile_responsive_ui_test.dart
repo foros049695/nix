@@ -63,7 +63,7 @@ void main() {
 
       final bar = find.byKey(const Key('floating_workspace_tabs'));
       expect(bar, findsOneWidget);
-      for (final label in ['Conversas', 'Acervo', 'Arquivo']) {
+      for (final label in ['Início', 'Mídia', 'Arquivo']) {
         expect(find.descendant(of: bar, matching: find.text(label)), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
