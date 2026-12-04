@@ -140,6 +140,58 @@ Future<void> _capturePng(
   }
 }
 
+Uint8List _buildTestPng(int width, int height, int r, int g, int b) {
+  int crc32(List<int> data) {
+    var crc = 0xFFFFFFFF;
+    for (final byte in data) {
+      crc ^= byte;
+      for (var i = 0; i < 8; i++) {
+        crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : (crc >> 1);
+      }
+    }
+    return crc ^ 0xFFFFFFFF;
+  }
+
+  Uint8List chunk(String type, List<int> data) {
+    final len = ByteData(4)..setUint32(0, data.length, Endian.big);
+    final typeBytes = ascii.encode(type);
+    final crcBytes = ByteData(4)
+      ..setUint32(0, crc32([...typeBytes, ...data]), Endian.big);
+    return (BytesBuilder()
+          ..add(len.buffer.asUint8List())
+          ..add(typeBytes)
+          ..add(data)
+          ..add(crcBytes.buffer.asUint8List()))
+        .takeBytes();
+  }
+
+  final ihdr = ByteData(13)
+    ..setUint32(0, width, Endian.big)
+    ..setUint32(4, height, Endian.big)
+    ..setUint8(8, 8) // bit depth
+    ..setUint8(9, 2) // RGB
+    ..setUint8(10, 0)
+    ..setUint8(11, 0)
+    ..setUint8(12, 0);
+
+  final raw = BytesBuilder();
+  for (var y = 0; y < height; y++) {
+    raw.addByte(0); // filter type None
+    for (var x = 0; x < width; x++) {
+      raw.addByte((r + (x % 32)) & 0xFF);
+      raw.addByte((g + (y % 32)) & 0xFF);
+      raw.addByte(b & 0xFF);
+    }
+  }
+  final idat = zlib.encode(raw.takeBytes());
+  return (BytesBuilder()
+        ..add([137, 80, 78, 71, 13, 10, 26, 10])
+        ..add(chunk('IHDR', ihdr.buffer.asUint8List()))
+        ..add(chunk('IDAT', idat))
+        ..add(chunk('IEND', const [])))
+      .takeBytes();
+}
+
 Uint8List _buildStoredZip(Map<String, Uint8List> files) {
   final localParts = BytesBuilder();
   final centralParts = BytesBuilder();
@@ -375,31 +427,13 @@ void main() {
 
       await tester.runAsync(() async {
         tmpDir = await Directory.systemTemp.createTemp('nix_screenshots_');
-        // Gera página PNG real colorida com FFmpeg para a capa e leitor do mangá CBZ
+        // Gera páginas PNG reais coloridas em Dart puro para a capa e leitor do mangá CBZ
         final page1 = File('${tmpDir.path}/p1.png');
         final page2 = File('${tmpDir.path}/p2.png');
-        await Process.run('/usr/bin/ffmpeg', [
-          '-y',
-          '-f',
-          'lavfi',
-          '-i',
-          'smptebars=size=420x600:rate=1',
-          '-frames:v',
-          '1',
-          page1.path,
-        ]);
-        await Process.run('/usr/bin/ffmpeg', [
-          '-y',
-          '-f',
-          'lavfi',
-          '-i',
-          'testsrc=size=420x600:rate=1',
-          '-frames:v',
-          '1',
-          page2.path,
-        ]);
-        final p1Bytes = await page1.readAsBytes();
-        final p2Bytes = await page2.readAsBytes();
+        final p1Bytes = _buildTestPng(420, 600, 90, 40, 180);
+        final p2Bytes = _buildTestPng(420, 600, 30, 140, 200);
+        await page1.writeAsBytes(p1Bytes, flush: true);
+        await page2.writeAsBytes(p2Bytes, flush: true);
         cbzFile = File('${tmpDir.path}/Akira_Vol1.cbz');
         await cbzFile.writeAsBytes(
           _buildStoredZip({'001_cover.png': p1Bytes, '002_page.png': p2Bytes}),
