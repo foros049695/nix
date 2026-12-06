@@ -1,0 +1,12 @@
+# Regras de revisão obrigatória para áreas críticas do Projeto NIX
+# Mantenedor principal
+* @foros049695
+
+# Segurança, Criptografia, Transporte Tor e CI
+/SECURITY.md @foros049695
+/modules/core_crypto/ @foros049695
+/modules/transport/ @foros049695
+/services/nix_relay/ @foros049695
+/.github/ @foros049695
+/scripts/verify_privacy_matrix.sh @foros049695
+/scripts/verify_automation_policy.sh @foros049695

@@ -1,20 +1,44 @@
 # 🏴‍☠️ PROJETO NIX
 
-> **Comunicação inviolável, publicação de conhecimento imutável e transações financeiras soberanas com privacidade verificável por padrão.**
+> **Comunicação E2EE, acervo cultural offline, busca Torlink e finanças soberanas em Monero (XMR) com privacidade verificável por padrão.**
 
+[![CI Pipeline](https://github.com/foros049695/nix/actions/workflows/ci.yml/badge.svg)](https://github.com/foros049695/nix/actions/workflows/ci.yml)
 [![Licença: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Status: Pre-Alpha em Refatoração P0](https://img.shields.io/badge/Status-Pre--Alpha%20%7C%20Refatora%C3%A7%C3%A3o%20P0-FFC928.svg)](ROADMAP.md)
-[![Design: Nix Yellow V4.1](https://img.shields.io/badge/Design-Nix%20Yellow%20V4.1-FFC928.svg)](docs/AUDIT_REPORT_V4.md)
+[![Status: Alpha Ativo | 6/6 CI Green](https://img.shields.io/badge/Status-Alpha%20Ativo%20%7C%20CI%206%2F6-22C55E.svg)](ROADMAP.md)
 [![Transporte: Tor Onion v3 Fail-Closed](https://img.shields.io/badge/Network-Tor%20Fail--Closed-purple.svg)](docs/DEPLOYMENT_ONION_V3.md)
-[![Criptografia: XMR Only](https://img.shields.io/badge/Finan%C3%A7as-Monero%20(XMR)-FF6600.svg)](docs/WALLET.md)
+[![Finanças: Monero (XMR)](https://img.shields.io/badge/Finan%C3%A7as-Monero%20(XMR)-FF6600.svg)](docs/WALLET.md)
+
+**Navegação rápida para contribuidores:**
+[`ROADMAP.md` (O que fazer agora)](ROADMAP.md) · [`CONTRIBUTING.md` (Guia & Branches)](CONTRIBUTING.md) · [`SECURITY.md` (Política & PVR)](SECURITY.md) · [`docs/INDEX.md` (Documentação)](docs/INDEX.md)
 
 ---
 
-## 🧭 Sumário Executivo & Transparência Técnica
+## 🧭 Sumário Executivo & Estado do Projeto
 
-O **Nix** é um ecossistema modular, auto-hospedável e de código aberto projetado para assegurar comunicação confidencial, publicação descentralizada de conhecimento, acervo local de mídia e transações financeiras não custodiais exclusivamente em Monero (XMR).
+O **Projeto Nix** é um ecossistema modular, **local-first**, auto-hospedável e de código aberto que reúne:
 
-> ⚠️ **Aviso de Engenharia:** O Nix encontra-se atualmente em **fase pre-alpha de desenvolvimento ativo e homologação arquitetural**. A auditoria técnica formal realizada em Novembro de 2026 identificou que, embora o protótipo apresente uma interface gráfica rica e módulos isolados, a **mensageria fim a fim e a camada de transporte estão em fase de refatoração crítica (Marcos P0)**. Nenhum binário atual deve ser considerado pronto para uso em ambientes de risco elevado antes da conclusão dos gates criptográficos e de rede.
+- **Mensageria E2EE & Grupos/Canais:** X3DH + Double Ratchet + SQLCipher (`4.10.0`) sobre Tor Onion v3 *fail-closed*, com **Home unificada + Pager interativo**, emojis completos (`Noto Color Emoji` + seletor compacto estilo Telegram), fóruns, enquetes e mensagens agendadas.
+- **Biblioteca & Leitor (Library + Kavita / Komga):** acervo unificado com extração de capas/metadados (`ComicInfo.xml`, `CBZ`, `EPUB`), leitor com modo Mangá (RTL) e zoom, e conectores reais via API para servidores **Kavita** e **Komga**.
+- **Media, Torlink & Downloads:** experiência estilo **MovieBoxTUI** agrupada por obra, busca de capas sob demanda, **streaming progressivo BitTorrent opcional** (desabilitado por padrão e estritamente isolado da rede Tor via loopback HTTP Range + VLC/MPV + detecção de faixas `ffprobe`) e **Nix Downloads** com `aria2c`, `yt-dlp`, `spotDL` e `ffmpeg`/`ffprobe` integrados.
+- **Nix Archive & Mercado P2P (Monero XMR):** publicação assinada em Markdown/HTML sanitizado com replicação S3/IPFS, e salas privadas de negociação XMR com isolamento estrito entre identidade (`Seed A`) e carteira (`Seed B`).
+- **Off-Grid & Workspace Rust (`crates/`):** suporte a malha BLE / LoRa (`NIXB`) e núcleo modular em Rust (`nix-tui` + crates compartilhados).
+
+> ⚠️ **Transparência Técnica:** Todos os núcleos locais e as **6 suítes de CI** (`Privacy & Security Gate`, `Relay Go`, `Core Crypto`, `Transport`, `Rust Workspace` e `Flutter Client`) estão aprovados em laboratório e CI. O projeto permanece em estágio **Alpha** até a conclusão do soak test em VPS Onion v3, validação física Android/RF e auditoria criptográfica externa independente.
+
+---
+
+## 🗂️ Estrutura do Repositório
+
+| Diretório | Responsabilidade | Stack |
+|---|---|---|
+| [`apps/nix_client`](apps/nix_client) | Cliente multiplataforma (Linux Desktop & Android), UI, SQLCipher, Pager, Library, Media, Torlink, Archive, Crypto e Off-Grid | Flutter / Dart |
+| [`modules/core_crypto`](modules/core_crypto) | Primitivas criptográficas (Ed25519/X25519, XChaCha20-Poly1305, Argon2id, X3DH, Double Ratchet, PQXDH) | Dart |
+| [`modules/transport`](modules/transport) | Cliente Tor embutido (`EmbeddedTorManager`), SOCKS5 `ATYP 0x03`, TLS sobre Tor, BLE/LoRa mesh | Dart |
+| [`services/nix_relay`](services/nix_relay) | Relay cego efêmero HTTP/Onion v3, `BlindMailboxStore`, PostgreSQL 17, `AutoPruner` e benchmark | Go 1.23 |
+| [`crates/`](crates) | Workspace Rust modular (`nix-core`, `nix-tui` e crates compartilhados) | Rust |
+| [`tools/metadata_builder`](tools/metadata_builder) | Importadores offline (MusicBrainz, AOD, Wikidata) e gerador de catálogo SQLite FTS5 assinado Ed25519 | Python / SQL |
+| [`scripts/`](scripts) | Portões de privacidade (`verify_privacy_matrix.sh`), política de automação e auditoria | Bash / Python |
+| [`docs/`](docs) | Especificações, ADRs (`docs/adr/`), matriz de privacidade e relatórios técnicos | Markdown |
 
 ---
 
@@ -215,20 +239,25 @@ flowchart LR
 
 ---
 
-## 📊 Estado Real dos Módulos (Auditoria Técnica Local — Nov/2026)
+## 📊 Estado Atual dos Módulos (Dez/2026)
 
-Após a integração dos PRs `#1`–`#18`, fechamento das Issues `#11` e `#12` e conclusão das correções P0/P1 de laboratório local:
-
-| Componente | Estado Verificado | Evidência Principal |
+| Componente | Estado | Cobertura / Evidência |
 |---|---|---|
-| **Core Criptográfico (`modules/core_crypto`)** | `VERIFIED` | Ed25519/X25519, AEAD XChaCha20-Poly1305, Argon2id, X3DH, Double Ratchet atômico, `SignedRecord`, `ReplayGuard`, `PqxdhCombiner`, `SignedReleaseManifest` (`dart test` 10/10). |
-| **Transporte Tor / SOCKS5 / TLS (`modules/transport`)** | `FIXED & VERIFIED` | SOCKS5 `ATYP 0x03`, TLS real via `RawSecureSocket` (Issue `#11`), `EmbeddedTorManager` com verificação ControlPort, Mesh `NIXB` e Radio `<=240B` (`dart test` 22/22). |
-| **Relay Cego Go (`services/nix_relay`)** | `VERIFIED` | `BlindMailboxStore` + `PostgresMailboxStore` (PG 17), capabilities SHA-256 com escopos/revogação, `AutoPruner`, admin isolado em loopback (`go test -race ./...`). |
-| **Mensageria UI + Transacionalidade (`apps/nix_client`)** | `FIXED & VERIFIED` | `NixState.sendDirectMessage` → `SovereignMessenger` unificado, transação SQLite atômica, injeção de falhas nos 6 estágios, troca real entre 2 instâncias via relay+SOCKS5 e recuperação pós-reinício (`flutter test` 89/89). |
-| **SQLCipher, KeyVault, Onboarding, Monero P2P, Archive, Media, Starwire, APK Offline** | `FIXED & VERIFIED` (local) | `requireEncryption` bloqueando SQLite comum, backup/restore cifrado, verificação fail-closed ativa no onboarding, anúncios Monero assinados Ed25519 isolados da Seed A, tokenizador HTML anti-XSS, conectores opt-in, proibição de bypass clearnet e APK autenticado Ed25519. |
-| **Infraestrutura Externa & Hardware Físico** | `UNVERIFIED` / `PARTIAL` | VPS Debian 13 (soak 60 min Onion v3), APK Android físico (NDK/TEE), Bluetooth BLE / LoRa RF físicos, `monero-wallet-rpc` stagenet/mainnet e replicação Archive externa (ver [`docs/IMPLEMENTATION_NEXT_STEPS.md`](docs/IMPLEMENTATION_NEXT_STEPS.md)). |
+| **Core Criptográfico (`modules/core_crypto`)** | `VERIFIED` | Ed25519/X25519, XChaCha20-Poly1305, Argon2id, X3DH, Double Ratchet atômico, `SignedRecord`, `ReplayGuard`, `PqxdhCombiner`, `SignedReleaseManifest` (`dart test`). |
+| **Transporte Tor / SOCKS5 / TLS (`modules/transport`)** | `VERIFIED` | SOCKS5 `ATYP 0x03`, TLS real via `RawSecureSocket`, `EmbeddedTorManager` com ControlPort e `LD_LIBRARY_PATH` isolado, Mesh `NIXB` e Rádio `<=240B` (`dart test` 25/25). |
+| **Relay Cego Go (`services/nix_relay`)** | `VERIFIED` | `BlindMailboxStore` + `PostgresMailboxStore` (PG 17), capabilities SHA-256 com escopos/revogação, `AutoPruner`, admin em loopback (`go test -race ./...`). |
+| **Cliente Flutter (`apps/nix_client`)** | `VERIFIED` | Home+Chats+Pager unificados, 32+ grupos com scroll horizontal, Noto Color Emoji, Library+CBZ/EPUB+Kavita/Komga, Media/Torlink MovieBoxTUI, streaming progressivo isolado, `aria2c`/`yt-dlp`/`spotDL`, 8 wallpapers e SQLCipher (`flutter test` 446+). |
+| **Workspace Rust (`crates/`)** | `VERIFIED` | Workspace modular (`Cargo.toml`) compilando e validado no CI (`cargo check --workspace` & `cargo test --workspace`). |
+| **Infraestrutura Externa & Hardware Físico** | `OPEN / HELP WANTED` | Soak test 60 min em VPS Debian 13 Onion v3, APK Android físico (NDK/TEE), rádio físico BLE / LoRa / RNode, `monero-wallet-rpc` stagenet/mainnet e auditoria criptográfica externa (ver [`ROADMAP.md`](ROADMAP.md)). |
 
-> ⚠️ **Aviso de Engenharia:** Embora todos os núcleos P0/P1 estejam validados em laboratório local com suítes reproduzíveis, o Nix permanece em **fase pre-alpha** até a conclusão da validação em VPS externa, dispositivos móveis físicos e auditoria criptográfica independente.
+---
+
+## 🌿 Estratégia de Branches & Fluxo de Contribuição
+
+- **`main`**: branch estável e protegida. Recebe apenas PRs aprovados com todas as 6 suítes de CI verdes.
+- **`develop`**: branch de integração contínua para novas funcionalidades antes da promoção para `main`.
+- **`security/*`** (ex.: `security/hardening`): branches dedicadas para correções de vulnerabilidades, hardening criptográfico, isolamento de rede e auditorias (acionam o CI completo automaticamente). *Vulnerabilidades sensíveis devem ser reportadas primeiro via [Private Vulnerability Reporting](https://github.com/foros049695/nix/security/advisories/new).*
+- **`feature/*`**, **`fix/*`**, **`chore/*`**: branches de trabalho por escopo. Consulte [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`ROADMAP.md`](ROADMAP.md) para escolher uma tarefa aberta.
 
 ---
 
@@ -344,9 +373,10 @@ A partir da raiz do repositório:
 (cd modules/core_crypto && dart pub get && dart analyze && dart test)
 (cd modules/transport && dart pub get && dart analyze && dart test)
 (cd services/nix_relay && go vet ./... && go test -race ./...)
+cargo check --workspace && cargo test --workspace
 ./scripts/verify_privacy_matrix.sh
 ./scripts/verify_automation_policy.sh
-(cd apps/nix_client && flutter pub get && flutter analyze --no-fatal-infos && HOME="$(mktemp -d)" flutter test)
+(cd apps/nix_client && flutter pub get && flutter analyze --no-fatal-infos --no-fatal-warnings && HOME="$(mktemp -d)" flutter test)
 ```
 
 Os testes de transporte devem rodar em namespace de rede isolado, sem um

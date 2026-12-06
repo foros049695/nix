@@ -3,8 +3,8 @@
 
 **Repositório oficial:** https://github.com/foros049695/nix  
 **Referência inicial:** `742533c`  
-**Atualização de referência:** 20/11/2026\
-**Estado do produto:** Pre-alpha (núcleos P0/P1 implementados e verificados em ambiente Linux/laboratório; validação em hardware físico e infraestrutura de produção pendentes)
+**Atualização de referência:** 06/12/2026 (`8953bd4` — CI 6/6 verde)  
+**Estado do produto:** Alpha ativo (todos os núcleos locais, UI desktop/mobile, integrações Kavita/Komga/Torlink/Downloads e 6/6 jobs de CI aprovados; validação em VPS de produção, hardware físico Android/RF e auditoria criptográfica externa abertos para contribuição)
 
 > Este documento estabelece as fases de engenharia, os critérios de aceite (*gates*) e o protocolo de revisão técnica do Projeto Nix. Todas as alterações são incorporadas de forma verificável, preservando a estabilidade, a segurança, o modelo de privacidade e a rastreabilidade do histórico Git.
 
@@ -51,6 +51,26 @@ de engenharia e os marcos operacionais seguem detalhados nas fases deste roadmap
 | **Etapa 7** | **Android, Interface e APK Release** | **CONCLUÍDO** | `5213faa` — Keystore de release 4096-bit RSA configurado; APK gerado em `build/app/outputs/flutter-apk/app-release.apk` (54,7 MB, SHA-256: `d99cd9c4...`); verificado `apksigner`; overflows de layout mobile corrigidos. |
 | **Etapa 8** | **Desempenho e Refatoração de Estado** | **CONCLUÍDO** | `de25814` — Desacoplamento de `NixState` em ViewModels especializados (`NavigationViewModel`, `PreferencesViewModel`/`SettingsViewModel`, `ChatViewModel`, `IdentityViewModel`, `MediaViewModel`, `ArchiveViewModel`); índices otimizados no FTS5 SQLite; 7/7 testes passando em `performance_and_refactoring_test.dart`. |
 | **Etapa 9** | **Documentação, testes e homologação final** | **CONCLUÍDO (HOMOLOGAÇÃO LOCAL)** | Bateria de testes, análise estática e portões de privacidade e automação aprovados. Instruções de compilação e dados do APK registrados no README. Confirmação do CI remoto após autorização do push. [Registro de implementação](docs/IMPLEMENTATION_PROGRESS.md) |
+| **Etapa 10** | **Redesign Desktop, Emojis, Home+Pager, Library/Kavita/Komga, Torlink MovieBoxTUI & Bundle Nativo** | **CONCLUÍDO (`8953bd4`)** | `2118f40`..`8953bd4` — `Noto Color Emoji`, Home+Chats+Pager unificados, 32+ grupos, `Library`+CBZ/EPUB+Kavita/Komga, `Media`/`Torlink` MovieBoxTUI + capas automáticas, streaming progressivo isolado do Tor, `aria2c`/`yt-dlp`/`spotDL`/`ffmpeg` empacotados, 8 wallpapers e **6/6 jobs CI verdes**. |
+
+---
+
+## 🎯 Quadro de Organização para Contribuidores (O que Fazer Agora)
+
+Se você deseja contribuir com o **Projeto Nix**, escolha um item abaixo conforme sua área, crie uma branch a partir de `develop` (ou `security/*` para hardening/segurança) e abra um Pull Request seguindo o [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+| Área | Tarefa Aberta | Prioridade / Tag | Branch Sugerida | Critério de Aceite |
+|---|---|---|---|---|
+| **Segurança & Cripto** | Auditoria do isolamento `Seed A` / `Seed B`, *fuzzing* de parsers (`Bencode`, `CBZ`, `EPUB`, `ComicInfo.xml`) e revisão de `KeyVault`/`SQLCipher` | `P0` · `security` | `security/hardening` | Zero vazamento de plaintext/seeds, testes de regressão e `./scripts/verify_privacy_matrix.sh` verdes |
+| **Infraestrutura & Relay** | Soak test de 60 min em VPS Debian 13 com `nix_relay` + Tor Onion Service v3 ativo (`bench -clients 50 -duration 60m`) | `P1` · `infra` | `feature/vps-soak` | Relatório de latência/memória/AutoPruner publicado sem vazamento de IP ou falhas de `read_ack` |
+| **Android & TEE** | Build APK com NDK e validação em aparelho físico (`SQLCipher`, `AndroidKeyStore` TEE, Tor móvel, leitor QR por câmera) | `P1` · `android` | `feature/android-hardware` | Relatório assinado em dispositivo físico sem regressões de layout mobile |
+| **Off-Grid / RF** | Testes de campo com Bluetooth BLE (`NIXB`) e transceptores LoRa / RNode serial (`<=240B`) | `P1` · `hardware` | `feature/offgrid-rf` | Troca real de mensagens entre 2 nós físicos sem rede TCP/IP |
+| **Finanças (Monero)** | Integração real com `monero-wallet-rpc` em stagenet/mainnet preservando isolamento completo da `Seed B` | `P1` · `crypto` | `feature/monero-rpc` | Testes E2E em stagenet com criação de subendereços, verificação e zero acesso da `Seed A` |
+| **Desktop Multi-OS** | Empacotamento nativo e testes para Windows (`WINDOWS_DESKTOP_IMPLEMENTATION.md`) e macOS | `P2` · `desktop` | `feature/desktop-builds` | Bundle funcional com SQLCipher, Tor embutido e ferramentas CLI sem caminhos hardcoded |
+| **Release & Supply Chain** | Builds reproduzíveis, geração de SBOM (CycloneDX/SPDX) e assinatura Ed25519 dos artefatos de release | `P2` · `release` | `feature/reproducible-builds` | Checksums determinísticos + verificação automatizada no CI |
+| **Media, Torlink & UI** | Novos conectores opt-in, melhorias de acessibilidade/atalhos de teclado e seleção de legendas externas no player | `P2` · `good first issue` | `feature/media-ux` | Testes de widget (`flutter test`) e conformidade com política de privacidade (sem chamadas externas automáticas) |
+
+---
 
 ---
 

@@ -12,9 +12,9 @@ Uma breve descrição das mudanças introduzidas por este PR.
 
 ## 🧪 Testes Realizados
 
-- [ ] Testes unitários incluídos e passando.
-- [ ] `./scripts/verify_privacy_matrix.sh` executado com sucesso.
-- [ ] Verificação de ausência de vazamento de plaintext em disco ou logs.
+- [ ] Testes unitários/widget incluídos e passando (`flutter test`, `dart test`, `go test -race`, `cargo test --workspace`).
+- [ ] `./scripts/verify_privacy_matrix.sh` e `./scripts/verify_automation_policy.sh` executados com sucesso.
+- [ ] Verificação de ausência de vazamento de plaintext em disco, logs ou caminhos locais hardcoded.
 
 - **Comando isolado executado:** [ex: `HOME="$(mktemp -d)" flutter test` / namespace de rede isolado]
 - **Versões dos SDKs:** [ex: Flutter 3.x / Dart 3.x / Go 1.23]
