@@ -2,11 +2,11 @@
 
 > Especificação de desenvolvimento · revisão de 17/11/2026 · documento de projeto, sem atestado de implementação ou auditoria.
 
-**Mensageiro E2EE soberano · infraestrutura sem identificação civil obrigatória · Tor/P2P · armazenamento temporário com limpeza dinâmica · rádio off-grid · Archive · Media · Index · carteira exclusivamente Monero (XMR).**
+**Mensageiro E2EE soberano · infraestrutura sem identificação civil obrigatória · Tor/P2P · armazenamento temporário com limpeza dinâmica · rádio off-grid · Archive · Media · Index · finanças não custodiais Monero (XMR) & Bitcoin (BTC/Lightning).**
 
 ## Sumário executivo
 
-O Nix é um ecossistema modular, auto-hospedável e de código aberto para comunicação privada, publicação de conhecimento, organização de mídia e transações não custodiais em XMR. Mantém o objetivo inicial de **50 usuários simultâneos**, com cliente Flutter mobile/desktop, relay Go ou Rust, SQLCipher, anexos cifrados, mapas offline, LoRa, Reticulum e interoperabilidade ATAK-CIV.
+O Nix é um ecossistema modular, auto-hospedável e de código aberto para comunicação privada, publicação de conhecimento, organização de mídia e transações não custodiais em XMR e BTC/Lightning. Mantém o objetivo inicial de **50 usuários simultâneos**, com cliente Flutter mobile/desktop, relay Go ou Rust, SQLCipher, anexos cifrados, mapas offline, LoRa, Reticulum e interoperabilidade ATAK-CIV.
 
 A configuração de referência permanece **2 vCPU, 2 GB RAM e 40 GB SSD/NVMe** para um relay inicial enxuto. Trata-se de uma hipótese a validar por medição, não de capacidade comprovada. Armazenamento durável do Archive, streaming, indexação extensiva e nó completo Monero exigem dimensionamento independente. A expansão para centenas de nós depende de testes de roteamento, abuso, sincronização e operação; modularidade, sozinha, não a garante.
 
@@ -21,7 +21,7 @@ Este README substitui propostas excessivas por requisitos verificáveis. Nenhum 
 5. **Retenção mínima:** o relay é um buffer temporário. Réplicas duráveis do Archive são voluntárias, separadas e têm políticas próprias.
 6. **Transporte sem regressão silenciosa:** indisponibilidade do Tor nunca autoriza conexão IP direta automática no perfil privado.
 7. **Realismo off-grid:** rádio atende texto curto, alertas e telemetria consentida; fotos, áudio, vídeo e sincronização volumosa usam IP.
-8. **Finanças exclusivamente XMR:** carteira, pagamentos de infraestrutura e liquidação financeira integrada usam apenas Monero. Negociações externas não geram suporte a outros ativos dentro do Nix.
+8. **Finanças não custodiais (Monero & Bitcoin):** carteira XMR e suporte a pagamentos Bitcoin On-Chain (BIP21) / Lightning (BOLT11) operam com chaves isoladas da Seed A, sem custódia pelo relay.
 9. **Construção assistida por IA com revisão:** desenvolvimento incremental, testes de integração e auditoria; código gerado não constitui evidência de segurança.
 
 ## 2. Arquitetura modular
@@ -194,14 +194,14 @@ Somente texto curto serializado em Protobuf, alertas, status e telemetria CoT au
 
 Manter **MapLibre Native**, mapas vetoriais/raster offline e contêineres **MBTiles**, com adaptador ou servidor local quando necessário; validar suporte por plataforma e licenças dos mapas. Integração ATAK-CIV deve traduzir Cursor-on-Target em XML e, quando compatível, formato binário documentado. `127.0.0.1:4242/UDP` permanece porta candidata configurável: não implica compatibilidade automática nem autenticação. Validar schema, limites, origens e permissão da aplicação; outro processo local pode acessar loopback. Compartilhar localização somente por ação explícita, sem exportação silenciosa para redes externas.
 
-## 8. Nix Wallet — exclusivamente Monero (XMR)
+## 8. Nix Wallet — Monero (XMR) & Bitcoin (BTC / Lightning)
 
 ### Não custódia e isolamento
 
-A carteira é opcional e não condiciona cadastro, uso do chat, leitura ou publicação. Ninguém no relay recebe seed, private spend key ou private view key. A geração e a assinatura acontecem localmente, por biblioteca Monero mantida, com API mínima e versões verificadas.
+A carteira é opcional e não condiciona cadastro, uso do chat, leitura ou publicação. Ninguém no relay recebe seed, private spend key, private view key ou chaves Bitcoin. A geração e a assinatura acontecem localmente, por bibliotecas auditadas ou nó próprio/Onion configurado pelo usuário.
 
 - **Seed A:** comunicação/recuperação da identidade do mensageiro, conforme esquema documentado.
-- **Seed B:** carteira XMR, gerada com entropia independente. Não derivar da Seed A, senha do chat, conta de mídia ou identificador público.
+- **Seed B / Chaves Financeiras:** carteira XMR e chaves Bitcoin/Lightning geradas com entropia independente. Não derivar da Seed A, senha do chat, conta de mídia ou identificador público.
 - Personas do Archive e demais módulos usam chaves independentes. Não exportar um backup universal sem compartimentos e consentimento específico.
 - Bancos, desbloqueios e segredos separados; preferir processo isolado e IPC autenticado com permissões restritas. Uma falha confinada ao mensageiro deve ser incapaz de solicitar assinatura financeira.
 - Documentar formato mnemônico suportado, biblioteca, rede, altura de restauração e teste de recuperação. Seeds não são universalmente intercambiáveis entre formatos.

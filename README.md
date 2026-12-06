@@ -9,7 +9,7 @@
 [![Finanças: Monero (XMR) & Bitcoin (BTC/LN)](https://img.shields.io/badge/Finan%C3%A7as-Monero%20%26%20Bitcoin-FF6600.svg)](docs/WALLET.md)
 
 **Navegação rápida para contribuidores:**
-[`ROADMAP.md` (O que fazer agora)](ROADMAP.md) · [`CONTRIBUTING.md` (Guia & Branches)](CONTRIBUTING.md) · [`SECURITY.md` (Política & PVR)](SECURITY.md) · [`docs/INDEX.md` (Documentação)](docs/INDEX.md)
+[`ROADMAP.md` (O que fazer agora)](ROADMAP.md) · [`CONTRIBUTING.md` (Guia & Branches)](CONTRIBUTING.md) · [`SECURITY.md` (Política & PVR)](SECURITY.md) · [`docs/README.md` (Documentação)](docs/README.md)
 
 ---
 
