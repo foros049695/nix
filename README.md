@@ -1,12 +1,12 @@
 # 🏴‍☠️ PROJETO NIX
 
-> **Comunicação E2EE, acervo cultural offline, busca Torlink e finanças soberanas em Monero (XMR) com privacidade verificável por padrão.**
+> **Comunicação E2EE, acervo cultural offline, busca Torlink e finanças soberanas em Monero (XMR) & Bitcoin (BTC/Lightning) com privacidade verificável por padrão.**
 
 [![CI Pipeline](https://github.com/foros049695/nix/actions/workflows/ci.yml/badge.svg)](https://github.com/foros049695/nix/actions/workflows/ci.yml)
 [![Licença: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Status: Alpha Ativo | 6/6 CI Green](https://img.shields.io/badge/Status-Alpha%20Ativo%20%7C%20CI%206%2F6-22C55E.svg)](ROADMAP.md)
 [![Transporte: Tor Onion v3 Fail-Closed](https://img.shields.io/badge/Network-Tor%20Fail--Closed-purple.svg)](docs/DEPLOYMENT_ONION_V3.md)
-[![Finanças: Monero (XMR)](https://img.shields.io/badge/Finan%C3%A7as-Monero%20(XMR)-FF6600.svg)](docs/WALLET.md)
+[![Finanças: Monero (XMR) & Bitcoin (BTC/LN)](https://img.shields.io/badge/Finan%C3%A7as-Monero%20%26%20Bitcoin-FF6600.svg)](docs/WALLET.md)
 
 **Navegação rápida para contribuidores:**
 [`ROADMAP.md` (O que fazer agora)](ROADMAP.md) · [`CONTRIBUTING.md` (Guia & Branches)](CONTRIBUTING.md) · [`SECURITY.md` (Política & PVR)](SECURITY.md) · [`docs/INDEX.md` (Documentação)](docs/INDEX.md)
@@ -20,7 +20,7 @@ O **Projeto Nix** é um ecossistema modular, **local-first**, auto-hospedável e
 - **Mensageria E2EE & Grupos/Canais:** X3DH + Double Ratchet + SQLCipher (`4.10.0`) sobre Tor Onion v3 *fail-closed*, com **Home unificada + Pager interativo**, emojis completos (`Noto Color Emoji` + seletor compacto estilo Telegram), fóruns, enquetes e mensagens agendadas.
 - **Biblioteca & Leitor (Library + Kavita / Komga):** acervo unificado com extração de capas/metadados (`ComicInfo.xml`, `CBZ`, `EPUB`), leitor com modo Mangá (RTL) e zoom, e conectores reais via API para servidores **Kavita** e **Komga**.
 - **Media, Torlink & Downloads:** experiência estilo **MovieBoxTUI** agrupada por obra, busca de capas sob demanda, **streaming progressivo BitTorrent opcional** (desabilitado por padrão e estritamente isolado da rede Tor via loopback HTTP Range + VLC/MPV + detecção de faixas `ffprobe`) e **Nix Downloads** com `aria2c`, `yt-dlp`, `spotDL` e `ffmpeg`/`ffprobe` integrados.
-- **Nix Archive & Mercado P2P (Monero XMR):** publicação assinada em Markdown/HTML sanitizado com replicação S3/IPFS, e salas privadas de negociação XMR com isolamento estrito entre identidade (`Seed A`) e carteira (`Seed B`).
+- **Nix Archive & Mercado P2P (Monero XMR & Bitcoin BTC/Lightning):** publicação assinada em Markdown/HTML sanitizado com replicação S3/IPFS; salas privadas de negociação P2P em XMR; suporte a **Bitcoin On-Chain (BIP21) e Lightning (BOLT11)** via nó próprio/Onion (`BitcoinTestnetNode`, `Bitcoin Core RPC`), com isolamento estrito entre identidade (`Seed A`) e chaves financeiras (`Seed B`).
 - **Off-Grid & Workspace Rust (`crates/`):** suporte a malha BLE / LoRa (`NIXB`) e núcleo modular em Rust (`nix-tui` + crates compartilhados).
 
 > ⚠️ **Transparência Técnica:** Todos os núcleos locais e as **6 suítes de CI** (`Privacy & Security Gate`, `Relay Go`, `Core Crypto`, `Transport`, `Rust Workspace` e `Flutter Client`) estão aprovados em laboratório e CI. O projeto permanece em estágio **Alpha** até a conclusão do soak test em VPS Onion v3, validação física Android/RF e auditoria criptográfica externa independente.
@@ -248,7 +248,7 @@ flowchart LR
 | **Relay Cego Go (`services/nix_relay`)** | `VERIFIED` | `BlindMailboxStore` + `PostgresMailboxStore` (PG 17), capabilities SHA-256 com escopos/revogação, `AutoPruner`, admin em loopback (`go test -race ./...`). |
 | **Cliente Flutter (`apps/nix_client`)** | `VERIFIED` | Home+Chats+Pager unificados, 32+ grupos com scroll horizontal, Noto Color Emoji, Library+CBZ/EPUB+Kavita/Komga, Media/Torlink MovieBoxTUI, streaming progressivo isolado, `aria2c`/`yt-dlp`/`spotDL`, 8 wallpapers e SQLCipher (`flutter test` 446+). |
 | **Workspace Rust (`crates/`)** | `VERIFIED` | Workspace modular (`Cargo.toml`) compilando e validado no CI (`cargo check --workspace` & `cargo test --workspace`). |
-| **Infraestrutura Externa & Hardware Físico** | `OPEN / HELP WANTED` | Soak test 60 min em VPS Debian 13 Onion v3, APK Android físico (NDK/TEE), rádio físico BLE / LoRa / RNode, `monero-wallet-rpc` stagenet/mainnet e auditoria criptográfica externa (ver [`ROADMAP.md`](ROADMAP.md)). |
+| **Infraestrutura Externa & Hardware Físico** | `OPEN / HELP WANTED` | Soak test 60 min em VPS Debian 13 Onion v3, APK Android físico (NDK/TEE), rádio físico BLE / LoRa / RNode, `monero-wallet-rpc` (stagenet/mainnet), **Bitcoin Core / Lightning mainnet & RoboSats** e auditoria criptográfica externa (ver [`ROADMAP.md`](ROADMAP.md)). |
 
 ---
 

@@ -1,11 +1,11 @@
-# 🪙 Nix Wallet — Finanças Exclusivamente Monero (XMR)
+# 🪙 Nix Wallet — Finanças Soberanas: Monero (XMR) & Bitcoin (BTC / Lightning)
 
 ## 1. Princípios Não-Custodiais & Isolamento de Seeds
 
-O módulo de finanças do Nix opera de forma 100% não custodial e adota **exclusivamente Monero (XMR)**:
+O módulo de finanças do Nix opera de forma 100% não custodial e suporta **Monero (XMR)** e **Bitcoin (BTC On-Chain BIP21 + Lightning BOLT11)**:
 - **Seed A (Mensageiro):** Utilizada exclusivamente para a identidade criptográfica de comunicação e sessões E2EE.
-- **Seed B (Monero):** Gerada com entropia criptográfica independente. **Jamais derivada da Seed A, de senhas do chat ou de personas editoriais.**
-- **Isolamento de Processo:** A carteira Monero é instanciada em um subprocesso com sandbox ou fronteira FFI estrita. Uma falha de memória ou vulnerabilidade no mensageiro não possui permissão para instruir a assinatura de uma transação financeira.
+- **Seed B / Chaves Financeiras (Monero & Bitcoin):** Geradas/gerenciadas com entropia e fronteira criptográfica independentes. **Jamais derivadas da Seed A, de senhas do chat ou de personas editoriais.**
+- **Isolamento de Processo:** As operações financeiras (wallet RPC do Monero e chamadas RPC do Bitcoin Core / Lightning via Onion) operam em fronteira isolada. Uma falha de memória ou vulnerabilidade no mensageiro não possui permissão para instruir a assinatura de uma transação financeira.
 
 ---
 

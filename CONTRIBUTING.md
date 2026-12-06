@@ -11,7 +11,7 @@ Ao submeter código ou documentação, esteja ciente de que qualquer alteração
 1. **Zero Telemetria:** É estritamente proibida a adição de analytics, rastreadores, SDKs comerciais ou relatórios de crash automatizados para terceiros.
 2. **Sem Identificação Civil:** O cliente jamais deve exigir ou sugerir telefone, SMS, e-mail, CPF ou leitura de contatos.
 3. **Criptografia Padrão:** Não implemente primitivas criptográficas próprias. Toda operação deve usar bibliotecas consolidadas e auditadas (libsodium, SQLCipher).
-4. **Isolamento de Seeds:** A chave do mensageiro (**Seed A**) jamais deve se comunicar ou derivar a chave da carteira Monero (**Seed B**).
+4. **Isolamento de Seeds:** A chave do mensageiro (**Seed A**) jamais deve se comunicar ou derivar chaves financeiras (Monero/Bitcoin — **Seed B**).
 5. **Fail-Closed:** Conexões de rede privadas não devem recorrer a fallback desprotegido caso o Tor ou proxy falhe.
 
 ---

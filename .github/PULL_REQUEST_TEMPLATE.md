@@ -7,7 +7,7 @@ Uma breve descrição das mudanças introduzidas por este PR.
 - [ ] **Zero Telemetria:** Nenhuma biblioteca de terceiros adiciona rastreadores ou analítica.
 - [ ] **Sem Identificação Civil:** Nenhum fluxo exige e-mail, telefone ou acesso à lista de contatos.
 - [ ] **Fail-Closed:** Conexões de rede continuam protegidas sob falha de proxy/Tor.
-- [ ] **Isolamento de Seeds:** Nenhuma chave financeira (Monero) é tocada por fluxos de mensageria ou mídia.
+- [ ] **Isolamento de Seeds:** Nenhuma chave financeira (Monero/Bitcoin) é tocada por fluxos de mensageria ou mídia.
 - [ ] **Sanitização de Metadados:** Imagens e mídias passam por remoção de dados EXIF antes da cifra.
 
 ## 🧪 Testes Realizados
